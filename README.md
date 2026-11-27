@@ -201,7 +201,7 @@ MCP 端点 `/mcp/**` 需要应用层 API Key：`Authorization: Bearer <MCP_API_K
 
 - **聊天链路**：浏览器 → Nginx → 127.0.0.1:2222 `/llm/chat` → 鉴权 + 限流 → agent `:8001` → 流式返回。
 - **MCP 查询链路**：agent → 2223 `/mcp/*`（带 `Authorization: Bearer <MCP_API_KEY>`）→ sidecar 工具 → Platform / RAGFlow。
-- **场景动作链路**：LLM 决定动作 → agent 调 `/mcp/scene` → sidecar 通过 `/ws/scene` 推给 UE 页面 → 页面回执 `action_result`。
+- **场景动作链路**：LLM 决定动作 → agent 调 `/mcp/scene`（逐请求带 `X-Session-Id`，值来自聊天 payload 的 `scene_session_id`）→ sidecar 通过 `/ws/scene` 推给对应的 UE 页面 → 页面回执 `action_result`。
 
 完整的端口矩阵、组件职责、MCP 端点清单和四条链路的时序图见 [docs/系统架构说明.md](docs/系统架构说明.md)。
 

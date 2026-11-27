@@ -126,11 +126,19 @@ Accept: application/json, text/event-stream
 |---|---|
 | 带了 header，命中连接 | 正常下发 |
 | 带了 header，没命中 | ❌ 立刻失败“场景页面未连接” |
-| 没带 header，**恰好 1 条**连接 | ⚠️ 路由到那一条（`scene.single-session-fallback=true`，默认开） |
-| 没带 header，**2 条以上**连接 | ❌ 拒绝猜测，直接失败 |
+| 没带 header，**全局恰好 1 条**连接 | ⚠️ 路由到那一条（`scene.single-session-fallback=true`，默认开） |
+| 没带 header，**全局 2 条以上**连接 | ❌ 拒绝猜测，直接失败 |
 
-兜底只给单用户联调用。**多用户上线前必须保证每个请求都带 `X-Session-Id`**，
-否则可能推到别人的浏览器。
+兜底是**全局**判断（不区分用户），只给单用户联调用。**多用户上线前必须保证每个请求都带
+`X-Session-Id`**，否则可能推到别人的浏览器。
+
+前端到 agent 这一段已经打通：聊天 payload 带 `scene_session_id`（值与场景 WS
+`hello.sessionId` 同源），agent 的 `app.py::_extract_scene_session_id` 取出后逐请求注入
+header。完整链路和字段兼容列表见
+[场景动作下发接口 §B3](场景动作下发接口.md#sessionid-前端怎么送)。
+
+> 多页面并存的典型故障：两处总览页同时打开 → 两条场景连接 → 所有未带 header 的调用都会
+> 被拒绝（"场景页面未连接，无法执行"），关掉任意一页才能恢复。
 
 ### 2.4 Python 侧的注意点
 
@@ -150,7 +158,8 @@ scene:
   direct_client: true          # 由专用客户端接管，按请求注入 X-Session-Id
 ```
 
-> 若只是单人联调，可以先不加 header，靠单会话兜底跑通；但上线前必须补上。
+> `tf_park_ue` 已经按这个模式落地：聊天 payload 带 `scene_session_id`，agent 逐请求注入。
+> 新接入的前端/脚本照抄这一约定即可，不要依赖单会话兜底。
 
 ### 2.5 超时
 
@@ -515,11 +524,16 @@ MCP `tools/call` 调用。
 
 | 值 | 含义 |
 |---|---|
-| 场景页面未连接 | `X-Session-Id` 没命中，或页面没连 |
+| 场景页面未连接 | `X-Session-Id` 没命中（该页面没连/已刷新），或调用没带 header 且全局连接数 ≠ 1 |
 | 缺少必填参数 xxx | 参数校验失败 |
 | 未知动作 / 动作不在词表内 | 工具名与 `SceneActions` 不一致 |
 | 该动作会改变现场状态…… | 破坏性动作业已关闭 |
 | 动作执行超时（15s） | 帧可能已发出但回执丢失，**不代表没执行** |
+
+"场景页面未连接"如果发生在**页面明明开着**的时候，先查 sidecar 日志里有没有
+`工具调用未携带 X-Session-Id，且存在多条场景连接，拒绝猜测路由`：有就说明调用方
+没带路由键，且当前有多条连接（典型是两个人同时开着总览页）。修法是让聊天 payload
+带上 `scene_session_id`，不是关掉页面或重启服务。
 
 ### 6.3 MCP 协议层错误
 
@@ -564,8 +578,9 @@ MCP `tools/call` 调用。
 3. **重连重发。** 同一 `sessionId` 刷新页面重连时，在途动作会重发给新连接
    （`scene.redispatch-on-reconnect=true`）。非破坏性动作幂等，代价可接受。
 4. **单会话兜底只适合联调。** 多用户必须逐请求注入 `X-Session-Id`。
-5. **`sessionId` 来源尚未打通。** 方案只规定 agent 要注入，值目前由前端
-   `hello` 先声明、agent 跟随。聊天入口需要把同一个值透传给 MCP 调用。
+5. **`sessionId` 来源。** 值由前端 `hello` 先声明，聊天入口用 `scene_session_id`
+   把同一个值透传给 agent，agent 逐请求注入 `X-Session-Id`；`tf_park_ue` 已按此实现
+   （见 §2.3）。新接入的调用方不要依赖单会话兜底。
 6. **`/mcp/**` 需要应用层 API Key，场景 WS 需要平台 token。** 所有 MCP 请求必须带
    `Authorization: Bearer <MCP_API_KEY>` 或 `X-MCP-API-Key: <MCP_API_KEY>`；
    端口隔离仍然生效（`2223` 只 expose 不 publish，2222 只绑宿主机回环、经 Nginx 反代，不直接对外开放）。
