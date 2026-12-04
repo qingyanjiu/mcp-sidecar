@@ -110,6 +110,15 @@ services:
       # /mcp/** 应用层鉴权 key（SEC-08）：必须与 mcp-sidecar 的 MCP_API_KEY 一致。
       # agent 的 MCP client 需放进 Authorization: Bearer <key> 或 X-MCP-API-Key 头。
       MCP_API_KEY: ${MCP_API_KEY:-}
+      # 运营后台鉴权：三个都是"留空即不启用"，但**必须在这里声明**，否则 .env
+      # 里配了也进不到容器（compose 只把 .env 当变量替换来源）。见 agentic-app
+      # 的 .env.example「运营后台鉴权」段。
+      #   第一层 服务令牌：nginx 在服务端给 /admin/api 注入请求头 X-Admin-Token
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
+      #   第二层 页面口令：用户在页面上输入，随请求带 X-Screen-Token / X-Config-Token
+      #   CONFIG_TOKEN 留空 = 写配置接口直接 503，读接口不受影响
+      SCREEN_TOKEN: ${SCREEN_TOKEN:-}
+      CONFIG_TOKEN: ${CONFIG_TOKEN:-}
       # MCP 调用超时（秒）：单次调用 15s，外层 17s；超时不再重试
       MCP_CALL_TIMEOUT: ${MCP_CALL_TIMEOUT:-15}
       MCP_CONNECT_TIMEOUT: ${MCP_CONNECT_TIMEOUT:-10}
