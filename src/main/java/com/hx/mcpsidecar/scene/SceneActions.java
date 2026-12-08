@@ -3,7 +3,7 @@ package com.hx.mcpsidecar.scene;
 import java.util.Set;
 
 /**
- * 场景动作词表（方案 §4，19 个封闭集合）。
+ * 场景动作词表（方案 §4，20 个封闭集合）。
  *
  * <p><b>这里是前后端对齐的唯一落点。</b> {@link com.hx.mcpsidecar.scene.SceneDispatcher}
  * 下发的 {@code name} 必须与前端 {@code src/utils/uePlayer/sceneExecutor.ts} 的词表逐字一致，
@@ -29,6 +29,15 @@ public final class SceneActions {
     public static final String CLOSE_DETAIL = "scene_close_detail";
 
     /**
+     * 关闭人员轨迹：删掉画出的轨迹路径、收起轨迹列表面板，视角回楼栋全景。
+     *
+     * <p>与 {@link #RESET_ALL} 的区别：只动轨迹，不清其他专题图层和 POI。
+     * 内部同样走 {@code showFloor(99)}，{@code >=11} 分支自带 {@code ResetView}，
+     * 所以默认视角也一并回来了，不需要另外发 {@code ResetView}。</p>
+     */
+    public static final String CLOSE_TRACK = "scene_close_track";
+
+    /**
      * 全部重置：视角回默认 + 清掉 7 类专题图层 + 关弹窗。用于"清场/回到初始状态"。
      *
      * <p>内部走 {@code showFloor(99)}：{@code >=11} 分支自带 {@code ResetView}（显示楼栋、隐藏楼层），
@@ -43,7 +52,18 @@ public final class SceneActions {
 
     // ---------- 组合动作 ----------
 
-    public static final String SHOW_VISITOR_TRACK = "scene_show_visitor_track";
+    /**
+     * 人员轨迹：按人员姓名查询完整轨迹，把全部楼层的抓拍点位下发给前端；
+     * 前端自己按楼层分组、切楼并绘制路径。
+     *
+     * <p>数据目前由 {@link PersonTrackMock} 按姓名给出（与 UE 前端
+     * {@code mock/routes/visual.ts} 的 {@code /track/getTrackInfo} 同源）。
+     * 前端执行器收到后按楼层层组走
+     * {@code GetActorInfoByTags → findPath → ShowPath}，与业务页 {@code TrackDialog}
+     * 的用法一致。</p>
+     */
+    public static final String SHOW_PERSON_TRACK = "scene_show_person_track";
+
     public static final String SHOW_CAMERA = "scene_show_camera";
     public static final String SHOW_INSPECTION = "scene_show_inspection";
     public static final String SHOW_MEETING_ROOMS = "scene_show_meeting_rooms";
@@ -66,8 +86,8 @@ public final class SceneActions {
 
     /** 全部合法动作名。sidecar 只下发这张表里的名字，表外一律不下发。 */
     public static final Set<String> ALL = Set.of(
-        SWITCH_FLOOR, RESET_VIEW, RECOVER_VIEW, CLOSE_DETAIL, RESET_ALL,
-        SHOW_VISITOR_TRACK, SHOW_CAMERA, SHOW_INSPECTION, SHOW_MEETING_ROOMS,
+        SWITCH_FLOOR, RESET_VIEW, RECOVER_VIEW, CLOSE_DETAIL, CLOSE_TRACK, RESET_ALL,
+        SHOW_PERSON_TRACK, SHOW_CAMERA, SHOW_INSPECTION, SHOW_MEETING_ROOMS,
         SHOW_DINING, SHOW_AREA_OVERVIEW, SHOW_DEVICE_CATEGORY, SHOW_FUSION,
         FOCUS_ACTOR, SET_ACTOR_VISIBLE, SET_POI_VISIBLE, SET_ENV,
         SET_AREA_STATE, SET_INSPECTION_STATE
@@ -94,6 +114,10 @@ public final class SceneActions {
 
     public static final String PARAM_FLOOR = "floor";
     public static final String PARAM_FLOOR_NUM = "floorNum";
+    /** 人员轨迹：被查询人的姓名。 */
+    public static final String PARAM_PERSON_NAME = "personName";
+    /** 人员轨迹：完整点位列表（mock 格式：deviceId/time/name/spaceId/spaceName）。 */
+    public static final String PARAM_TRACK = "track";
     public static final String PARAM_FOCUS = "focus";
     public static final String PARAM_TAG = "tag";
     public static final String PARAM_TAGS = "tags";

@@ -145,7 +145,9 @@ public class SceneDispatcher {
      * 所以单独给它一个分支 —— 不刷的话清场之后模型问"现在几楼"会拿到清场前的值。</p>
      */
     private void patchCachedFloor(SceneSession session, String name, Map<String, Object> params) {
-        if (SceneActions.RESET_ALL.equals(name)) {
+        // 两个动作都在内部走 showFloor(99)（楼层不在 params 里），单独兜一层，
+        // 否则清场/关轨迹之后模型问"现在几楼"会拿到动作前的值。
+        if (SceneActions.RESET_ALL.equals(name) || SceneActions.CLOSE_TRACK.equals(name)) {
             writeCachedFloor(session, SceneActions.FLOOR_WHOLE_BUILDING);
         } else {
             writeCachedFloor(session, params.get(SceneActions.PARAM_FLOOR));

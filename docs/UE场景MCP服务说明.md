@@ -212,7 +212,7 @@ MCP 客户端**不要连这个端点**，它是给场景页面用的。
 | 3 | `scene_recover_view` | 楼层/视角 | — | — | 否 |
 | 4 | `scene_close_detail` | 楼层/视角 | — | — | 否 |
 | 5 | `scene_reset_all` | 楼层/视角 | — | — | 否 |
-| 6 | `scene_show_visitor_track` | 组合动作 | — | `floor` | 否 |
+| 6 | `scene_show_person_track` | 组合动作 | `name` | — | 否 |
 | 7 | `scene_show_camera` | 组合动作 | `tag` | `floor`, `app`, `stream`, `name` | 否 |
 | 8 | `scene_show_inspection` | 组合动作 | — | `floor` | 否 |
 | 9 | `scene_show_meeting_rooms` | 组合动作 | — | `floor` | 否 |
@@ -300,13 +300,33 @@ MCP 客户端**不要连这个端点**，它是给场景页面用的。
 
 ### 5.2 组合动作
 
-#### 6. `scene_show_visitor_track`
+#### 6. `scene_show_person_track`
 
-**描述：** 展示访客轨迹：切到楼层、高亮并聚焦访客对象、打开访客卡。用户说“看访客”“访客轨迹”“访客去哪了”时用它。
+**描述：** 查询指定人员的轨迹：返回该人在所有楼层的抓拍点位，并下发到场景页；场景页会自己按楼层依次切换并绘制行走路径。用户说“看张三的人员轨迹”“画一下张三的轨迹”“张三去哪了”时用它。当前为示例数据：姓名是张三/李四时返回对应轨迹，其他姓名随机返回一条示例轨迹。
 
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
-| `floor` | int | ⬜ | 1 | 访客所在的楼层 |
+| `name` | string | ✅ | — | 要查询轨迹的人员姓名，如 张三 |
+
+**数据来源：** 当前是 MCP 侧 `PersonTrackMock` 的 mock 数据（与前端 `mock/routes/visual.ts` 的 `/track/getTrackInfo` 同源），两条轨迹各 6 个抓拍点位、均跨楼层；姓名不是张三/李四时随机取其中一条，并把 `personName` 换成查询名。正式接入后由平台轨迹查询替换。
+
+**下发给前端的参数形状（MCP 入参只有 `name`，服务端展开后下发）：**
+
+```jsonc
+{
+  "personName": "张三",
+  "track": [                  // 与 mock /track/getTrackInfo 的 item 格式一致
+    { "deviceId": "jk_zl_3f_0002",
+      "time": "09:00:00",
+      "name": "电梯口",
+      "spaceId": "e327b4df7fcb0cad738fb415a5bfd3cd",
+      "spaceName": "F3" }
+    // ... 张三共 6 个点位，先 F3 后 F2
+  ]
+}
+```
+
+**前端执行序列：** 按 `spaceId` 分组（保持轨迹顺序）→ 逐层切楼（楼层由 `spaceName` 换算）→ 每层 `GetActorInfoByTags` 取 UE 坐标 → `POST /pathFinder/findPath` 补全折线 → `ShowPath` 画线；重画前 `DestroyById` 清旧线。
 
 ---
 

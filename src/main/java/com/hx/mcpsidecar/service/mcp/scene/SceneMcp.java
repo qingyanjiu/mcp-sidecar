@@ -1,5 +1,6 @@
 package com.hx.mcpsidecar.service.mcp.scene;
 
+import com.hx.mcpsidecar.scene.PersonTrackMock;
 import com.hx.mcpsidecar.scene.SceneActions;
 import com.hx.mcpsidecar.scene.SceneDispatcher;
 import com.hx.mcpsidecar.scene.SceneOutcome;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 场景控制类 MCP 工具（方案 §四，19 个动作工具 + 1 个查询工具）。
@@ -53,10 +55,13 @@ public class SceneMcp {
 
     private final SceneDispatcher dispatcher;
     private final SceneSessionRegistry registry;
+    private final PersonTrackMock personTrackMock;
 
-    public SceneMcp(SceneDispatcher dispatcher, SceneSessionRegistry registry) {
+    public SceneMcp(SceneDispatcher dispatcher, SceneSessionRegistry registry,
+                    PersonTrackMock personTrackMock) {
         this.dispatcher = dispatcher;
         this.registry = registry;
+        this.personTrackMock = personTrackMock;
     }
 
     // ==================================================================
@@ -106,19 +111,58 @@ public class SceneMcp {
         return call(context, SceneActions.RESET_ALL, new Params());
     }
 
+    @McpTool(name = TOOL_NAME_PREFIX + "close_track", description = """
+        关闭人员轨迹：删掉场景里画出的轨迹路径、收起轨迹列表，视角回到楼栋全景（默认视角）。
+        只清轨迹，不动其他专题图层和 POI。用户说"关闭轨迹""把轨迹关掉""清掉轨迹"
+        "不看轨迹了""收起轨迹"时用它。要把整个场景清回初始状态请用 reset_all。""")
+    public String closeTrack(McpSyncRequestContext context) {
+        return call(context, SceneActions.CLOSE_TRACK, new Params());
+    }
+
     // ==================================================================
     // 组合动作
     // ==================================================================
 
-    @McpTool(name = TOOL_NAME_PREFIX + "show_visitor_track", description = """
-        展示访客轨迹：切到楼层、高亮并聚焦访客对象、打开访客卡。
-        用户说"看访客""访客轨迹""访客去哪了"时用它。""" + SceneActions.FLOOR_SEMANTICS)
-    public String showVisitorTrack(
-        @McpToolParam(description = "访客所在的楼层，默认 1", required = false) Integer floor,
+    @McpTool(name = TOOL_NAME_PREFIX + "show_person_track", description = """
+        查询指定人员的轨迹：返回该人在所有楼层的抓拍点位，并下发到场景页；
+        场景页会把点位列成时间轴，用户点某一条才切到该层并绘制路径。
+        用户说"看张三的人员轨迹""画一下张三的轨迹""张三去哪了"时用它。
+        当前为示例数据：姓名是张三/李四时返回对应轨迹，其他姓名随机返回一条示例轨迹。""")
+    public String showPersonTrack(
+        @McpToolParam(description = "要查询轨迹的人员姓名，如 张三") String name,
         McpSyncRequestContext context) {
 
-        return call(context, SceneActions.SHOW_VISITOR_TRACK, new Params()
-            .put(SceneActions.PARAM_FLOOR, floor));
+        if (name == null || name.isBlank()) {
+            return "请提供要查询的人员姓名，例如：张三。当前示例数据可查询："
+                + String.join("、", personTrackMock.personNames()) + "。";
+        }
+
+        String personName = name.trim();
+        // 没匹配到 mock 人员时随机挑一条轨迹，并把姓名替换成用户查询的名字。
+        PersonTrackMock.Track track = personTrackMock.find(personName)
+            .orElseGet(() -> personTrackMock.random(personName));
+
+        // 直接下发 mock 格式的点位列表，前端用 spaceName/spaceId 自己分组、切楼、画路径。
+        List<Map<String, Object>> points = PersonTrackMock.toMockList(track);
+        Map<String, Object> values = new Params()
+            .put(SceneActions.PARAM_PERSON_NAME, track.personName())
+            .put(SceneActions.PARAM_TRACK, points)
+            .build();
+
+        SceneOutcome outcome = dispatcher.dispatch(
+            sessionIdOf(context), SceneActions.SHOW_PERSON_TRACK, values);
+
+        if (outcome.ok()) {
+            String floorsText = points.stream()
+                .map(point -> (String) point.get("spaceName"))
+                .distinct()
+                .collect(Collectors.joining(" → "));
+            return "已下发 " + track.personName() + " 的人员轨迹：共 " + points.size()
+                + " 个抓拍点位，经过 " + floorsText + "，场景页将按楼层依次切换并绘制路径。"
+                + DISPATCHED_CAVEAT;
+        }
+        return "调用 " + SceneActions.SHOW_PERSON_TRACK + " 失败：" + outcome.error()
+            + "（这个动作没有下发成功，不要告诉用户已经执行了）";
     }
 
     @McpTool(name = TOOL_NAME_PREFIX + "show_camera", description = """
