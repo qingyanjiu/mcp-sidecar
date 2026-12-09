@@ -205,6 +205,12 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-}
       # 前端页面 Origin 白名单（SEC-10）
       SECURITY_ALLOWED_ORIGINS: ${SECURITY_ALLOWED_ORIGINS:-}
+      # 逐跳探活：把真实平台调用耗时上报给 agent 大屏。留空 = 从 llm.wsPath.chat 推导
+      TOPOLOGY_ENABLED: ${TOPOLOGY_ENABLED:-true}
+      TOPOLOGY_AGENT_BASE_URL: ${TOPOLOGY_AGENT_BASE_URL:-}
+      TOPOLOGY_REPORT_INTERVAL_MS: ${TOPOLOGY_REPORT_INTERVAL_MS:-10000}
+      # 与 agent 的 ADMIN_API_TOKEN 一致；留空 = agent 未启用服务令牌
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
       # 上游 python 服务地址：镜像里默认 ws://127.0.0.1:8001，改成同网络服务名
       SPRING_APPLICATION_JSON: >-
         {"mcp":{"internal-port":${MCP_INTERNAL_PORT:-2223}},"llm":{"wsPath":{"chat":"ws://agentic-app:${APP_PORT:-8001}/chat/%s/%s","gen_doc":"ws://agentic-app:${APP_PORT:-8001}/gen_doc/%s/%s"}}}
