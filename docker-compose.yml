@@ -148,6 +148,18 @@ services:
       DEVICE_CACHE_TTL: ${DEVICE_CACHE_TTL:-}
       # 0 = 关闭 MCP 工具动态发现（只用显式工具）
       LOOP_DISCOVER: ${LOOP_DISCOVER:-1}
+      # ---- 逐跳探活（运维大屏）----
+      # compose 只把 .env 当变量替换来源：不在这里声明的话，.env 里写了也
+      # 进不到容器，探针会一直按"未配置"处理（前端站点/平台两跳永远没数）。
+      TOPOLOGY_PROBE_INTERVAL: ${TOPOLOGY_PROBE_INTERVAL:-10}
+      # sidecar 探针：留空 = 取 MCP_BASE_URL 的 origin + /
+      TOPOLOGY_SIDECAR_URL: ${TOPOLOGY_SIDECAR_URL:-}
+      # agent 自身探针：留空 = 自动猜 APP_PORT / PORT / 8001 / 8000
+      TOPOLOGY_AGENT_URL: ${TOPOLOGY_AGENT_URL:-}
+      # 业务平台合成探针（真实调用样本优先，这个只在窗口内无流量时兜底）
+      TOPOLOGY_PLATFORM_URL: ${TOPOLOGY_PLATFORM_URL:-}
+      # 前端站点（UE 大屏）：配了之后服务端每轮主动探，页面没人开也有数据
+      TOPOLOGY_FRONTEND_URL: ${TOPOLOGY_FRONTEND_URL:-}
     volumes:
       # 代码：宿主机为准
       - ${AGENTIC_CODE_DIR:-/Users/louisliu/dev/AI_projects/agentic-app}:/root/agentic-app
