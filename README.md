@@ -183,7 +183,7 @@ MCP 端点 `/mcp/**` 需要应用层 API Key：`Authorization: Bearer <MCP_API_K
 系统由 `mcp-sidecar`（Java）和 `agentic-app`（Python）两个部署单元组成，外部依赖 Platform 平台、RAGFlow 和 LLM 服务。
 
 ```text
-      Nginx（可选）── 127.0.0.1:2222（/llm/**、/ws/**，不对局域网/公网开放）
+      Nginx（可选）── 127.0.0.1:2222（/llm/**、/ws/**、/admin/api/**，不对局域网/公网开放）
                         │
                         ▼
   ┌────────────────────────────────────────┐                          ┌──────────────────────────────────┐
@@ -202,6 +202,7 @@ MCP 端点 `/mcp/**` 需要应用层 API Key：`Authorization: Bearer <MCP_API_K
 - **聊天链路**：浏览器 → Nginx → 127.0.0.1:2222 `/llm/chat` → 鉴权 + 限流 → agent `:8001` → 流式返回。
 - **MCP 查询链路**：agent → 2223 `/mcp/*`（带 `Authorization: Bearer <MCP_API_KEY>`）→ sidecar 工具 → Platform / RAGFlow。
 - **场景动作链路**：LLM 决定动作 → agent 调 `/mcp/scene`（逐请求带 `X-Session-Id`，值来自聊天 payload 的 `scene_session_id`）→ sidecar 通过 `/ws/scene` 推给对应的 UE 页面 → 页面回执 `action_result`。
+- **运营大屏链路**：浏览器 → Nginx → 127.0.0.1:2222 `/admin/api/**` → sidecar 用 RestTemplate 转发到 agent `:8001`。服务令牌 `X-Admin-Token` 由 sidecar 在服务端注入（浏览器不持有，伪造会被覆盖），页面口令 `X-Screen-Token` / `X-Config-Token` 由浏览器带上、原样透传。agent 的 8001 因此不需要发布到宿主机。
 
 完整的端口矩阵、组件职责、MCP 端点清单和四条链路的时序图见 [docs/系统架构说明.md](docs/系统架构说明.md)。
 
