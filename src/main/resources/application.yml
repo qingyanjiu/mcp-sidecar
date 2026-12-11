@@ -141,6 +141,9 @@ llm:
         chat: ws://127.0.0.1:8001/chat/%s/%s
 #       文档生成
         gen_doc: ws://127.0.0.1:8001/gen_doc/%s/%s
+#   agent 的 HTTP 基地址：/admin/api/** 反向代理的目标
+#   与上面 wsPath 指向同一个服务，compose 里覆盖成 http://agentic-app:8001
+    adminApiBase: ${LLM_ADMIN_API_BASE:http://127.0.0.1:8001}
     auth:
 #        认证检查平台后端服务接口
         url: ${LLM_AUTH_URL:}

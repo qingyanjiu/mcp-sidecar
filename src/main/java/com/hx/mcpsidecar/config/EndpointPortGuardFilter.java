@@ -19,7 +19,7 @@ import java.io.IOException;
  * 一律返回 404。缺配置时默认拒绝，而不是默认放行（SEC-08）。</p>
  *
  * <ul>
- *   <li>公网端口 2222：只放行 {@code /llm/**}、{@code /ws/**}，其它一律 404</li>
+ *   <li>公网端口 2222：只放行 {@code /llm/**}、{@code /ws/**}、{@code /admin/api/**}，其它一律 404</li>
  *   <li>内网端口 2223：只放行 {@code /mcp/**}，其它一律 404</li>
  *   <li>管理端口 9970：只放行 {@code /actuator/**}</li>
  *   <li>其它端口：默认拒绝</li>
@@ -54,7 +54,9 @@ public class EndpointPortGuardFilter extends OncePerRequestFilter {
         if (localPort == internalPort) {
             allowed = path.startsWith("/mcp/");
         } else if (localPort == publicPort) {
-            allowed = path.startsWith("/llm/") || path.startsWith("/ws/");
+            allowed = path.startsWith("/llm/")
+                    || path.startsWith("/ws/")
+                    || path.startsWith("/admin/api/");
         } else if (localPort == managementPort) {
             // 管理端口只暴露 Actuator；即使未来误加其它路由也不会从 9970 出去。
             allowed = path.startsWith("/actuator/");

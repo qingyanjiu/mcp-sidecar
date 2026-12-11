@@ -12,10 +12,10 @@
 #   docker compose ps
 #   docker compose down
 #
-# 对外只有一个入口：宿主机 Nginx 的 80/443。它后面挂两类目标：
-#   mcp-sidecar  127.0.0.1:2222 → /llm/chat、/llm/gen_doc、/ws/scene（浏览器）
-#   agentic-app  127.0.0.1:8001 → /admin/api/**（运营大屏、配置中心的只读统计）
-# 这两个端口都只绑宿主机回环，不对局域网/公网开放。
+# 对外只有一个入口：宿主机 Nginx 的 80/443 → 127.0.0.1:2222（mcp-sidecar）
+#   /llm/chat、/llm/gen_doc、/ws/scene → sidecar 的 WS 代理 → agentic-app:8001
+#   /admin/api/**                      → sidecar 的 HTTP 代理 → agentic-app:8001
+# agentic-app 的 8001 只在容器网络里 expose，宿主机和浏览器都碰不到它。
 #   agentic-app → mcp-sidecar:2223 (/mcp/**，只走容器网络，不发布到宿主机)
 #   9970（actuator）只在容器内探活，不发布到宿主机
 #
@@ -65,15 +65,12 @@ services:
     working_dir: /root/agentic-app
     # 入口用挂载进来的脚本：启动行为跟着仓库代码走，不固化在镜像里
     entrypoint: ["/bin/bash", "/root/agentic-app/scripts/docker-start.sh"]
-    # 只绑定宿主机回环：局域网和公网都进不来，但同机 Nginx 可以反代。
-    #
-    # 为什么不能只留 expose：运营大屏/配置中心（agent_back）要调 /admin/api/*，
-    # 而 Nginx 是宿主机上的进程，够不到 Docker 自定义网络里的 agentic-app:8001。
-    # 只 expose 的写法会让这条链路根本连不通。
+    # 不发布到宿主机，只 expose 给容器网络。
+    # 运营大屏 / 配置中心（agent_back）要调的 /admin/api/**，由 mcp-sidecar
+    # 反过来代理：sidecar 和 agent 在同一 compose 网络，用服务名直连
+    # agentic-app:8001，宿主机和浏览器都碰不到这个端口。
     expose:
       - "${APP_PORT:-8001}"
-    ports:
-      - "127.0.0.1:${APP_PORT:-8001}:${APP_PORT:-8001}"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       PYTHONUNBUFFERED: "1"
@@ -205,6 +202,10 @@ services:
       # /mcp/** 应用层鉴权 key（SEC-08）；留空时所有 MCP 请求返回 401
       MCP_API_KEY: ${MCP_API_KEY:-}
       LLM_AUTH_URL: ${LLM_AUTH_URL:-}
+      # /admin/api/** 反向代理用的服务令牌：由 sidecar 注入给 agent，
+      # 必须与 agent 侧的 ADMIN_API_TOKEN 一致。留空时 agent 会把这一层当作
+      # 未启用直接放行（只剩页面口令在挡），启动日志里会有 WARN。
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
       PLATFORM_LOGIN_USERNAME: ${PLATFORM_LOGIN_USERNAME:-}
       PLATFORM_LOGIN_PASSWORD: ${PLATFORM_LOGIN_PASSWORD:-}
       PLATFORM_LOGIN_TYPE: ${PLATFORM_LOGIN_TYPE:-1}
@@ -220,9 +221,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-}
       # 前端页面 Origin 白名单（SEC-10）
       SECURITY_ALLOWED_ORIGINS: ${SECURITY_ALLOWED_ORIGINS:-}
-      # 上游 python 服务地址：镜像里默认 ws://127.0.0.1:8001，改成同网络服务名
+      # 上游 python 服务地址：镜像里默认 127.0.0.1:8001，改成同网络服务名
+      # adminApiBase 是 /admin/api/** 的 HTTP 代理目标，与 wsPath 同一个服务
       SPRING_APPLICATION_JSON: >-
-        {"mcp":{"internal-port":${MCP_INTERNAL_PORT:-2223}},"llm":{"wsPath":{"chat":"ws://agentic-app:${APP_PORT:-8001}/chat/%s/%s","gen_doc":"ws://agentic-app:${APP_PORT:-8001}/gen_doc/%s/%s"}}}
+        {"mcp":{"internal-port":${MCP_INTERNAL_PORT:-2223}},"llm":{"adminApiBase":"http://agentic-app:${APP_PORT:-8001}","wsPath":{"chat":"ws://agentic-app:${APP_PORT:-8001}/chat/%s/%s","gen_doc":"ws://agentic-app:${APP_PORT:-8001}/gen_doc/%s/%s"}}}
     volumes:
       # jar 和配置放同一个目录：宿主机 mcp-sidecar/deploy 整体挂到 /app（镜像工作目录）
       #   deploy/mcp-sidecar.jar          ← 编译产物
