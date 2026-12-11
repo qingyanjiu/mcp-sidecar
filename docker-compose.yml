@@ -153,12 +153,13 @@ services:
       # 宿主机模型目录（可选）
       # - ${MODELS_DIR:-/Users/louisliu/dev/models}:/root/models:ro
     healthcheck:
-      # 不依赖 curl，用容器内 python 探 /docs；start_period 给模型加载留足时间
+      # 不依赖 curl，用容器内 python 探 /health；start_period 给模型加载留足时间
+      # 注意别探 /docs：文档端点已关闭（暴露面收敛），探它会永远 unhealthy
       test:
         - CMD-SHELL
         - >-
           python -c "import os, urllib.request as u;
-          u.urlopen('http://127.0.0.1:' + os.environ.get('APP_PORT', '8001') + '/docs', timeout=5)"
+          u.urlopen('http://127.0.0.1:' + os.environ.get('APP_PORT', '8001') + '/health', timeout=5)"
       interval: 30s
       timeout: 10s
       retries: 3
