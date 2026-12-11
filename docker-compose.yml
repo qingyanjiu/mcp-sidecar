@@ -12,9 +12,10 @@
 #   docker compose ps
 #   docker compose down
 #
-# 对外只有一个入口：mcp-sidecar 的 2222
-#   agentic-app 不映射宿主机端口（只有 expose 8001），保证只能由 sidecar 访问
-#   浏览器 → mcp-sidecar:2222 (/llm/chat, /llm/gen_doc, /ws/scene)
+# 对外只有一个入口：宿主机 Nginx 的 80/443。它后面挂两类目标：
+#   mcp-sidecar  127.0.0.1:2222 → /llm/chat、/llm/gen_doc、/ws/scene（浏览器）
+#   agentic-app  127.0.0.1:8001 → /admin/api/**（运营大屏、配置中心的只读统计）
+# 这两个端口都只绑宿主机回环，不对局域网/公网开放。
 #   agentic-app → mcp-sidecar:2223 (/mcp/**，只走容器网络，不发布到宿主机)
 #   9970（actuator）只在容器内探活，不发布到宿主机
 #
@@ -64,12 +65,15 @@ services:
     working_dir: /root/agentic-app
     # 入口用挂载进来的脚本：启动行为跟着仓库代码走，不固化在镜像里
     entrypoint: ["/bin/bash", "/root/agentic-app/scripts/docker-start.sh"]
-    # 只声明端口，不发布到宿主机；宿主机访问一律经 mcp-sidecar
+    # 只绑定宿主机回环：局域网和公网都进不来，但同机 Nginx 可以反代。
+    #
+    # 为什么不能只留 expose：运营大屏/配置中心（agent_back）要调 /admin/api/*，
+    # 而 Nginx 是宿主机上的进程，够不到 Docker 自定义网络里的 agentic-app:8001。
+    # 只 expose 的写法会让这条链路根本连不通。
     expose:
       - "${APP_PORT:-8001}"
-    # 本机调试要直连时取消注释（只绑 127.0.0.1）
-    # ports:
-    #   - "127.0.0.1:${APP_PORT:-8001}:${APP_PORT:-8001}"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8001}:${APP_PORT:-8001}"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       PYTHONUNBUFFERED: "1"
