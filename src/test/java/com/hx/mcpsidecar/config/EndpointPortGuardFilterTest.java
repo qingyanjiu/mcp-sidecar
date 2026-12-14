@@ -29,6 +29,13 @@ class EndpointPortGuardFilterTest {
     }
 
     @Test
+    @DisplayName("公网口放行 /admin/api/** 与 /chat/sessions/**")
+    void publicPort_allowsAdminApiAndChatHistory() throws Exception {
+        assertAllowed(PUBLIC_PORT, "/admin/api/overview");
+        assertAllowed(PUBLIC_PORT, "/chat/sessions/u1/s1/messages");
+    }
+
+    @Test
     @DisplayName("公网口拒绝 /mcp/**")
     void publicPort_rejectsMcp() throws Exception {
         assertBlocked(PUBLIC_PORT, "/mcp/scene");

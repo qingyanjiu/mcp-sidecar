@@ -56,7 +56,8 @@ public class EndpointPortGuardFilter extends OncePerRequestFilter {
         } else if (localPort == publicPort) {
             allowed = path.startsWith("/llm/")
                     || path.startsWith("/ws/")
-                    || path.startsWith("/admin/api/");
+                    || path.startsWith("/admin/api/")
+                    || path.startsWith("/chat/sessions/");
         } else if (localPort == managementPort) {
             // 管理端口只暴露 Actuator；即使未来误加其它路由也不会从 9970 出去。
             allowed = path.startsWith("/actuator/");
