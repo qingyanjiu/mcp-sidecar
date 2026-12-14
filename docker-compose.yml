@@ -148,6 +148,17 @@ services:
       DEVICE_CACHE_TTL: ${DEVICE_CACHE_TTL:-}
       # 0 = 关闭 MCP 工具动态发现（只用显式工具）
       LOOP_DISCOVER: ${LOOP_DISCOVER:-1}
+      # ---- 持久化后端（db/：对话历史 + 埋点 + 探活 + 运行时配置）----
+      # compose 只把 .env 当变量替换来源：不在这里声明的话，.env 里写了也
+      # 进不到容器，双后端开关与只读历史接口等于不存在。
+      MEMORY_DB_BACKEND: ${MEMORY_DB_BACKEND:-}
+      # MySQL 连接串，仅 MEMORY_DB_BACKEND=mysql 时使用（需带 charset=utf8mb4）
+      MEMORY_STORE_URL_MYSQL: ${MEMORY_STORE_URL_MYSQL:-}
+      # 对话历史：SQLite 路径 / 保留天数 / 重启后还原条数 / 只读接口开关
+      CHAT_DB_PATH: ${CHAT_DB_PATH:-}
+      CHAT_RETENTION_DAYS: ${CHAT_RETENTION_DAYS:-}
+      CHAT_HISTORY_MESSAGES: ${CHAT_HISTORY_MESSAGES:-}
+      CHAT_READ_API: ${CHAT_READ_API:-}
       # ---- 逐跳探活（运维大屏）----
       # compose 只把 .env 当变量替换来源：不在这里声明的话，.env 里写了也
       # 进不到容器，探针会一直按"未配置"处理（前端站点/平台两跳永远没数）。
