@@ -154,7 +154,7 @@ run_warnings() {
   fi
 
   if [ -z "$(effective_value OPENAI_API_KEY)" ] && [ -z "$(effective_value LLM_API_KEY)" ]; then
-    warn "OPENAI_API_KEY / LLM_API_KEY 都为空，agentic-app 的模型能力不可用。"
+    warn "LLM_API_KEY 为空（旧名 OPENAI_API_KEY 也空），agentic-app 的模型能力不可用。"
     echo >&2
   fi
 
