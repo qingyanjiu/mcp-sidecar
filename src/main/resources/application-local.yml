@@ -95,9 +95,9 @@ llm:
     #   python端agent接口地址
     wsPath:
         #       智能体聊天
-        chat: ws://10.204.130.155:8000/chat/%s/%s
+        chat: ws://localhost:8001/chat/%s/%s
         #       文档生成
-        gen_doc: ws://10.204.130.155:8000/gen_doc/%s/%s
+        gen_doc: ws://localhost:8001/gen_doc/%s/%s
 
 # redis 未被业务使用：关掉健康检查，否则每次访问 /actuator/health 都会去连 redis，
 # 失败后打 WARN + 几十行堆栈，lettuce 还会持续重连刷日志。
