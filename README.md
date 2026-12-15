@@ -306,7 +306,7 @@ cp target/mcp-sidecar.jar deploy/
   cat .env.example
 } > .env
 chmod 600 .env
-# 再填入 MCP_API_KEY、平台/RAGFlow 凭据、OPENAI_API_KEY 等真实值
+# 再填入 MCP_API_KEY、平台/RAGFlow 凭据、LLM_API_KEY 等真实值
 
 # 3. 启动整栈
 docker compose up -d

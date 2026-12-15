@@ -83,9 +83,10 @@ services:
       WAIT_FOR_HOST: ${WAIT_FOR_HOST:-}
       WAIT_TIMEOUT: ${WAIT_TIMEOUT:-60}
       EXTRA_UVICORN_ARGS: ${EXTRA_UVICORN_ARGS:-}
-      # 模型密钥统一只用 OPENAI_API_KEY（SILICON_API_KEY 已废弃）
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # 模型密钥统一只用 LLM_API_KEY（SILICON_API_KEY 已废弃）
       LLM_API_KEY: ${LLM_API_KEY:-}
+      # 旧名兼容：LLM_API_KEY 留空时代码才会回退读它，新部署留空即可
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # 客户端类型：openai（OpenAI 兼容接口）/ ollama（本地 Ollama），留空=openai
       LLM_TYPE: ${LLM_TYPE:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
