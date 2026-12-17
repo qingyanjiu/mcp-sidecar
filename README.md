@@ -17,7 +17,6 @@ Spring AI MCP Sidecar Service - 一个支持多服务端接入的MCP服务器和
 - **通信**: WebSocket, HTTP
 - **数据库**: MySQL + MyBatis Plus（预留了配置）
 - **缓存**: Redis (可选)
-- **消息队列**: Kafka（预留了配置）
 - **监控**: Spring Actuator
 
 ## 功能特性
@@ -75,7 +74,6 @@ Spring AI MCP Sidecar Service - 一个支持多服务端接入的MCP服务器和
 - Maven 3.6+
 - MySQL 8.0+
 - Redis (可选)
-- Kafka (可选)
 
 ### 配置说明
 
@@ -99,7 +97,7 @@ spring:
 `.gitignore` 忽略，不要提交。`.env` 由两部分组合而成：
 
 - `env.docker.example` → 非敏感配置（镜像、目录、端口、运行参数、路由、检索参数等）；
-- `.env.example` → 敏感信息（平台/RAGFlow 凭据、登录、数据库/Redis/SSL/Kafka、`MCP_API_KEY` 等）。
+- `.env.example` → 敏感信息（平台/RAGFlow 凭据、登录、数据库/Redis、WebSocket 跨站白名单、`MCP_API_KEY` 等）。
 
 部署时把两份模板写入 `.env`：
 
@@ -129,7 +127,7 @@ mcp:
   api-key: ${MCP_API_KEY:}       # /mcp/** 应用层鉴权；留空=拒绝所有 MCP 请求
   servers:
     platform:
-      baseUrl: ${MCP_PLATFORM_BASE_URL:}
+      baseUrl: ${PLATFORM_BASE_URL:}
       login-username: ${PLATFORM_LOGIN_USERNAME:}
       login-password: ${PLATFORM_LOGIN_PASSWORD:}
 ```

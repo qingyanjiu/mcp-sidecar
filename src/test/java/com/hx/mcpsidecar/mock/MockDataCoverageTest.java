@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * mock 数据一致性校验:保证 {@code @McpTool} 方法、{@code @MockData} 注解、
  * {@code mock/platform/*.json} 三者严格对齐。
  *
- * <p>不起 Spring 容器(本项目启动依赖 postgres/redis/kafka),直接走
+ * <p>不起 Spring 容器(本项目启动依赖 postgres/redis),直接走
  * {@link MockDataLoader} 的加载逻辑。这条路是 mock 分支最容易出的问题
  * ——漏编一个方法、键名写错、JSON 语法错误——的主要防线。</p>
  */

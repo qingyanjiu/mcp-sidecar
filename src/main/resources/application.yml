@@ -17,11 +17,6 @@ spring:
                     enabled: false
 #                endpoint: /mcp
 
-    kafka:
-        bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:}
-        producer:
-            key-serializer: org.apache.kafka.common.serialization.StringSerializer
-            value-serializer: org.apache.kafka.common.serialization.StringSerializer
     # 注意：这里原本写的 spring.redis.enabled: false 是无效配置，
     # Spring 从来没有这个属性，redis 的自动装配也没有 enabled 开关。
     # 要"关掉 redis"请用下面的 management.health.redis.enabled。
@@ -54,10 +49,10 @@ management:
                 include: health,info
 
 security:
-    # 前端服务页面的 Origin 白名单，逗号分隔（如 http://10.0.0.6:8080）。
+    # WebSocket 握手时的浏览器 Origin 白名单（不是 HTTP CORS），逗号分隔（如 http://10.0.0.6:8080）。
     # 默认留空；可在 application-local.yml / application-server.yml / deploy 配置中覆盖，
-    # 也可用环境变量 SECURITY_ALLOWED_ORIGINS。留空时只允许与 sidecar 同主机的页面。
-    allowed-origins: ${SECURITY_ALLOWED_ORIGINS:http://localhost:5173}
+    # 也可用环境变量 WS_ALLOWED_ORIGINS。留空时只允许与 sidecar 同主机的页面。
+    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:5173}
 
 logging:
     file:
@@ -107,7 +102,7 @@ mcp:
     servers:
         platform:
 #            mcp服务 platform平台 地址
-            baseUrl: ${MCP_PLATFORM_BASE_URL:}
+            baseUrl: ${PLATFORM_BASE_URL:}
 #            平台登录凭据：真实值放 .env，不写进配置文件
             login-username: ${PLATFORM_LOGIN_USERNAME:}
             login-password: ${PLATFORM_LOGIN_PASSWORD:}
@@ -145,7 +140,7 @@ llm:
 #   与上面 wsPath 指向同一个服务，compose 里覆盖成 http://agentic-app:8001
     adminApiBase: ${LLM_ADMIN_API_BASE:http://127.0.0.1:8001}
     auth:
-#        认证检查平台后端服务接口
-        url: ${LLM_AUTH_URL:}
+#        平台登录态校验接口模板
+        url: ${PLATFORM_AUTH_URL:}
 
 ################### 大模型相关配置 ###############

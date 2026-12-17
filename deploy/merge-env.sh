@@ -138,8 +138,8 @@ run_warnings() {
     echo >&2
   fi
 
-  if [ -z "$(effective_value MCP_PLATFORM_BASE_URL)" ]; then
-    warn "MCP_PLATFORM_BASE_URL 为空，sidecar 的平台工具拿不到上游地址。"
+  if [ -z "$(effective_value PLATFORM_BASE_URL)" ]; then
+    warn "PLATFORM_BASE_URL 为空，sidecar 的平台工具拿不到上游地址。"
     echo >&2
   fi
 

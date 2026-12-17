@@ -57,22 +57,10 @@ server:
             min-spare: 200 # 最小工作线程数（默认10）
         accept-count: 20000 # 最大排队请求数（默认100）
         max-connections: 200
-    # [可选] HTTPS配置， 默认不开启
-    ssl:
-        # [可选] 是否开启HTTPS访问
-        enabled: false
-        # [可选] 证书文件路径，放置在resource/目录下即可，修改xxx为文件名
-        key-store: ${SSL_KEY_STORE:}
-        # [可选] 证书密码
-        key-password: ${SSL_KEY_PASSWORD:}
-        # [可选] 证书类型， 默认为jks，根据实际修改
-        key-store-type: JKS
-
 security:
-    # 前端服务页面的 Origin 白名单，逗号分隔（如 http://10.0.0.6:8080）。
-    # 默认留空；可在 application-local.yml / application-server.yml / deploy 配置中覆盖，
-    # 也可用环境变量 SECURITY_ALLOWED_ORIGINS。留空时只允许与 sidecar 同主机的页面。
-    allowed-origins: ${LOCAL_SECURITY_ALLOWED_ORIGINS:${SECURITY_ALLOWED_ORIGINS:}}
+    # WebSocket 握手时的浏览器 Origin 白名单（不是 HTTP CORS），逗号分隔（如 http://10.0.0.6:8080）。
+    # 默认留空；与 sidecar 同主机时无需配置；跨主机页面直连才需要追加。
+    allowed-origins: ${LOCAL_WS_ALLOWED_ORIGINS:${WS_ALLOWED_ORIGINS:}}
 
 # [可选] 日志配置, 一般不需要改
 logging:
@@ -81,7 +69,7 @@ logging:
 mcp:
     servers:
         platform:
-           baseUrl: ${LOCAL_MCP_PLATFORM_BASE_URL:${MCP_PLATFORM_BASE_URL:}}
+           baseUrl: ${LOCAL_PLATFORM_BASE_URL:${PLATFORM_BASE_URL:}}
         ragflow:
             baseUrl: ${LOCAL_MCP_RAGFLOW_BASE_URL:${MCP_RAGFLOW_BASE_URL:}} # RAGFlow API 地址
             apiKey: ${LOCAL_MCP_RAGFLOW_API_KEY:${MCP_RAGFLOW_API_KEY:}} # 网页"头像→API"创建
@@ -91,7 +79,7 @@ mcp:
 llm:
     auth:
         #        认证检查平台后端服务接口
-        url: ${LOCAL_LLM_AUTH_URL:${LLM_AUTH_URL:}}
+        url: ${LOCAL_PLATFORM_AUTH_URL:${PLATFORM_AUTH_URL:}}
     #   python端agent接口地址
     wsPath:
         #       智能体聊天

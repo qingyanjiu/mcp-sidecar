@@ -80,7 +80,7 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
     @Override
     public void login() {
         String baseUrl = getBaseUrl();
-        Assert.hasText(baseUrl, "未配置平台地址 mcp.servers.platform.baseUrl / MCP_PLATFORM_BASE_URL");
+        Assert.hasText(baseUrl, "未配置平台地址 mcp.servers.platform.baseUrl / PLATFORM_BASE_URL");
         Assert.hasText(loginUsername, "未配置平台登录账号 mcp.servers.platform.login-username");
         Assert.hasText(loginPassword, "未配置平台登录密码 mcp.servers.platform.login-password");
 

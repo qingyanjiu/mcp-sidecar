@@ -11,8 +11,8 @@
 不手抄：直接解析 env.docker.example（非敏感部分）和 .env.example（敏感部分），
 把每个 KEY 上方的注释提炼成一行：
 
-    # [必填] MCP_PLATFORM_BASE_URL — 平台服务端根地址，sidecar 调用业务接口都基于它
-    MCP_PLATFORM_BASE_URL=http://10.x.x.x:8080
+    # [必填] PLATFORM_BASE_URL — 平台服务端根地址，sidecar 调用业务接口都基于它
+    PLATFORM_BASE_URL=http://10.x.x.x:8080
 
 带变量名是为了幂等（重复执行不会重复插入），也方便 grep。
 

@@ -49,7 +49,7 @@ public class PlatformProbeScheduler {
         this.adminToken = adminToken == null ? "" : adminToken.trim();
 
         if (authUrlTemplate().isEmpty()) {
-            log.warn("平台探活未启用：llm.auth.url 为空，配好 LLM_AUTH_URL 后自动开始上报");
+            log.warn("平台探活未启用：llm.auth.url 为空，配好 PLATFORM_AUTH_URL 后自动开始上报");
         } else if (this.adminToken.isEmpty()) {
             log.warn("平台探活：ADMIN_API_TOKEN 为空 —— agent 侧会把服务令牌这一层当作未启用");
         } else {
