@@ -93,8 +93,8 @@
 |---|---|
 | `GET /energy/overallEnergyConsu` | 查询总体能耗，包括年度和今日的用电、用水。 |
 | `GET /energy/meteringEquipment` | 查询表具设备统计，包括电表、水表数量。 |
-| `GET /energy/electricityUsageRanking` | 查询用电排名。 |
-| `GET /energy/waterUsageRanking` | 查询用水排名。 |
+| `GET /energy/electricityUsageRanking` | 查询昨日用电排名（按楼层，`type=3`）。 |
+| `GET /energy/waterUsageRanking` | 查询昨日用水排名（按楼层，`type=3`）。 |
 | `GET /energy/deviceStatus` | 查询能耗设备的在线与离线数量。 |
 | `GET /energy/realtimeElectricityUsage` | 查询本周与上周的用电对比。 |
 | `GET /energy/realtimeWaterUsage` | 查询本周与上周的用水对比。 |

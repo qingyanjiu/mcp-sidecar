@@ -72,13 +72,15 @@ public class PlatformEnergyMcp {
     @McpTool(
             name = TOOL_NAME_PREFIX + "getElectricityUsageRanking",
             description = TOOL_DESC_PREFIX + """
-            查询用电排名,返回:
-            - {name, value}[]: 用电单位/区域排名数组
-            请根据用户问题(如"哪个部门用电最多"/"用电排名")从返回中提取对应信息回答。
+            查询昨日用电排名,返回按楼层统计的昨日用电量列表(按能耗升序),每项含:
+            - locationCode: 楼层编码
+            - locationName: 楼层名称
+            - consumptionValue: 昨日用电量
+            请根据用户问题(如"昨天哪个楼层用电最多"/"昨日用电排名")从返回中提取对应信息回答。
             """
     )
     public String getElectricityUsageRanking() {
-        String url = platformApiCallServiceImpl.getBaseUrl() + ELECTRICITY_USAGE_RANKING_URL;
+        String url = platformApiCallServiceImpl.getBaseUrl() + ELECTRICITY_USAGE_RANKING_URL + "?type=3";
         Object result = platformApiCallServiceImpl.doGetCall(url);
         return JSON.toJSONString(result);
     }
@@ -87,13 +89,15 @@ public class PlatformEnergyMcp {
     @McpTool(
             name = TOOL_NAME_PREFIX + "getWaterUsageRanking",
             description = TOOL_DESC_PREFIX + """
-            查询用水排名,返回:
-            - {name, value}[]: 用水单位/区域排名数组
-            请根据用户问题(如"哪个部门用水最多"/"用水排名")从返回中提取对应信息回答。
+            查询昨日用水排名,返回按楼层统计的昨日用水量列表(按能耗升序),每项含:
+            - locationCode: 楼层编码
+            - locationName: 楼层名称
+            - consumptionValue: 昨日用水量
+            请根据用户问题(如"昨天哪个楼层用水最多"/"昨日用水排名")从返回中提取对应信息回答。
             """
     )
     public String getWaterUsageRanking() {
-        String url = platformApiCallServiceImpl.getBaseUrl() + WATER_USAGE_RANKING_URL;
+        String url = platformApiCallServiceImpl.getBaseUrl() + WATER_USAGE_RANKING_URL + "?type=3";
         Object result = platformApiCallServiceImpl.doGetCall(url);
         return JSON.toJSONString(result);
     }
