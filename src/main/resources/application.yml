@@ -61,13 +61,6 @@ logging:
         io.modelcontextprotocol.server.McpAsyncServer: ERROR
 
 
-mybatis-plus:
-    type-handlers-package: com.hx.gd.typehandler
-    configuration:
-        map-underscore-to-camel-case: true
-    mapper-locations:
-        - classpath:mappers/*.xml
-
 server:
     compression:
         min-response-size: 1024

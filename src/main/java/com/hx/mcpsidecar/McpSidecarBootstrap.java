@@ -1,10 +1,8 @@
 package com.hx.mcpsidecar;
 
-import com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.ComponentScan;
@@ -12,10 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.util.logging.LogManager;
 
-@SpringBootApplication(
-	exclude = { DruidDataSourceAutoConfigure.class,
-		DataSourceAutoConfiguration.class }
-)
+@SpringBootApplication
 @ComponentScan("com.hx.mcpsidecar")
 @EnableScheduling
 @EnableCaching
