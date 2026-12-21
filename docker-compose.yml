@@ -219,7 +219,7 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       SPRING_DATA_REDIS_DATABASE: ${REDIS_DATABASE:-10}
       # 平台 / RAGFlow / 登录凭据：真实值放 .env（本文件不写明文）
-      MCP_PLATFORM_BASE_URL: ${MCP_PLATFORM_BASE_URL:-}
+      PLATFORM_BASE_URL: ${PLATFORM_BASE_URL:-}
       MCP_RAGFLOW_BASE_URL: ${MCP_RAGFLOW_BASE_URL:-}
       MCP_RAGFLOW_API_KEY: ${MCP_RAGFLOW_API_KEY:-}
       # 内网 MCP 监听地址：容器内必须是 0.0.0.0 才能被 agentic-app 通过服务名访问；
@@ -227,7 +227,7 @@ services:
       MCP_INTERNAL_ADDRESS: ${MCP_INTERNAL_ADDRESS:-0.0.0.0}
       # /mcp/** 应用层鉴权 key（SEC-08）；留空时所有 MCP 请求返回 401
       MCP_API_KEY: ${MCP_API_KEY:-}
-      LLM_AUTH_URL: ${LLM_AUTH_URL:-}
+      PLATFORM_AUTH_URL: ${PLATFORM_AUTH_URL:-}
       # /admin/api/** 反向代理用的服务令牌：由 sidecar 注入给 agent，
       # 必须与 agent 侧的 ADMIN_API_TOKEN 一致。留空时 agent 会把这一层当作
       # 未启用直接放行（只剩页面口令在挡），启动日志里会有 WARN。
