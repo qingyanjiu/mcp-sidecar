@@ -1,6 +1,7 @@
 package com.hx.mcpsidecar.service.mcp.platform;
 
 import com.alibaba.fastjson2.JSON;
+import com.hx.mcpsidecar.mock.DynamicMockData;
 import com.hx.mcpsidecar.mock.MockData;
 import com.hx.mcpsidecar.service.IApiCallService;
 import org.springaicommunity.mcp.annotation.McpTool;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,10 +25,19 @@ import java.util.concurrent.ConcurrentHashMap;
  * 食堂管理mcp工具集 - 来自platform平台
  */
 @Service
-public class PlatformDiningHallMcp {
+public class PlatformDiningHallMcp implements DynamicMockData {
 
     private static final String TOOL_NAME_PREFIX = "canteen:";
     private static final String TOOL_DESC_PREFIX = "食堂管理服务:";
+
+    // 就餐人数 mock 数据：每餐不超过 600 人
+    private static final int MOCK_BREAKFAST_COUNT = 386;
+    private static final int MOCK_LUNCH_COUNT = 568;
+    private static final int MOCK_DINNER_COUNT = 492;
+    private static final String MOCK_PENDING = "待统计";
+    private static final LocalTime MOCK_BREAKFAST_READY = LocalTime.of(6, 0);
+    private static final LocalTime MOCK_LUNCH_READY = LocalTime.of(13, 0);
+    private static final LocalTime MOCK_DINNER_READY = LocalTime.of(18, 0);
 
     // 查询每周食谱接口URL
     public static final String WEEKLY_RECIPE_URL = "/calldevice/dininghall/getWeeklyRecipe";
@@ -99,7 +110,7 @@ public class PlatformDiningHallMcp {
         return JSON.toJSONString(shaped);
     }
 
-    // @MockData
+    @MockData
     @McpTool(
             name = TOOL_NAME_PREFIX + "getDishPopularity",
             description = TOOL_DESC_PREFIX + """
@@ -125,7 +136,7 @@ public class PlatformDiningHallMcp {
         return JSON.toJSONString(shaped);
     }
 
-    // @MockData
+    @MockData
     @McpTool(
             name = TOOL_NAME_PREFIX + "getDiningCount",
             description = TOOL_DESC_PREFIX + """
@@ -144,6 +155,35 @@ public class PlatformDiningHallMcp {
         String url = buildUrlWithTimeAndMealParams(platformApiCallServiceImpl.getBaseUrl() + DINING_COUNT_URL, startTime, endTime, meal);
         Object result = platformApiCallServiceImpl.doGetCall(url);
         return JSON.toJSONString(result);
+    }
+
+    /**
+     * 就餐人数 mock 按当前时间决定哪些餐次已统计完成：
+     * <ul>
+     *   <li>06:00 前：三餐均为待统计</li>
+     *   <li>06:00 ~ 13:00：只显示早餐，午餐/晚餐待统计</li>
+     *   <li>13:00 ~ 18:00：显示早餐/午餐，晚餐待统计</li>
+     *   <li>18:00 以后：三餐全部显示</li>
+     * </ul>
+     * 其余工具（菜品热度等）仍走 mock json 里的静态数据。
+     */
+    @Override
+    public String dynamicMockData(String key, Object[] args) {
+        if ("getDiningCount".equals(key)) {
+            return buildDiningCountMock(LocalTime.now());
+        }
+        return null;
+    }
+
+    static String buildDiningCountMock(LocalTime now) {
+        Object breakfast = now.isBefore(MOCK_BREAKFAST_READY) ? MOCK_PENDING : MOCK_BREAKFAST_COUNT;
+        Object lunch = now.isBefore(MOCK_LUNCH_READY) ? MOCK_PENDING : MOCK_LUNCH_COUNT;
+        Object dinner = now.isBefore(MOCK_DINNER_READY) ? MOCK_PENDING : MOCK_DINNER_COUNT;
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("category", List.of("早餐", "午餐", "晚餐"));
+        data.put("values", List.of(breakfast, lunch, dinner));
+        return JSON.toJSONString(data);
     }
 
     /**

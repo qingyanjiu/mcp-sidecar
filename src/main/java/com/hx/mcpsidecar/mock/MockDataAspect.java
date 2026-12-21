@@ -43,6 +43,14 @@ public class MockDataAspect {
         }
         Class<?> owner = AopUtils.getTargetClass(pjp.getTarget());
         String key = mockData.value().isEmpty() ? method.getName() : mockData.value();
+        Object target = pjp.getTarget();
+        if (target instanceof DynamicMockData) {
+            String dynamic = ((DynamicMockData) target).dynamicMockData(key, pjp.getArgs());
+            if (dynamic != null) {
+                log.info("MCP工具[{}] 返回动态mock数据({})", toolName, key);
+                return dynamic;
+            }
+        }
         String data = mockDataLoader.get(owner, key);
         log.info("MCP工具[{}] 返回mock数据(mock/{}.json 的 {})", toolName, owner.getSimpleName(), key);
         return data;

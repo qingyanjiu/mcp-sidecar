@@ -75,7 +75,7 @@ logging:
 mcp:
     servers:
         platform:
-            baseUrl: ${MCP_PLATFORM_BASE_URL:}
+            baseUrl: ${PLATFORM_BASE_URL:}
         ragflow:
             baseUrl: ${MCP_RAGFLOW_BASE_URL:} # RAGFlow API 地址
             apiKey: ${MCP_RAGFLOW_API_KEY:} # 网页"头像→API"创建
