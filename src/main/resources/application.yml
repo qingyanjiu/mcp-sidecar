@@ -143,6 +143,6 @@ llm:
         gen_doc: ws://127.0.0.1:8001/gen_doc/%s/%s
     auth:
 #        认证检查平台后端服务接口
-        url: ${LLM_AUTH_URL:}
+        url: ${PLATFORM_AUTH_URL:}
 
 ################### 大模型相关配置 ###############

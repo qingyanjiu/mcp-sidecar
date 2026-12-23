@@ -91,7 +91,7 @@ mcp:
 llm:
     auth:
         #        认证检查平台后端服务接口
-        url: ${LOCAL_LLM_AUTH_URL:${LLM_AUTH_URL:}}
+        url: ${LOCAL_PLATFORM_AUTH_URL:${PLATFORM_AUTH_URL:}}
 
 
 # redis 未被业务使用：关掉健康检查，否则每次访问 /actuator/health 都会去连 redis，
