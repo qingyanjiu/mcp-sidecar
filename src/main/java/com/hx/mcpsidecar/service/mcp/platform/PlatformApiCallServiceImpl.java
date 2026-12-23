@@ -105,8 +105,9 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
         params.forEach(form::add);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-        ResponseEntity<PlatformResponse> responseEntity = restTemplate.postForEntity(
-                baseUrl + "/login", new HttpEntity<>(form, headers), PlatformResponse.class);
+        ResponseEntity<PlatformResponse> responseEntity = recordCall(() ->
+                restTemplate.postForEntity(
+                        baseUrl + "/login", new HttpEntity<>(form, headers), PlatformResponse.class));
         PlatformResponse resp = responseEntity.getBody();
         Assert.isTrue(resp != null && resp.getData() != null && "1".equals(resp.getStatus()), "登录请求失败");
         String accessToken = ((Map) resp.getData()).get("token").toString();
@@ -121,8 +122,9 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
      */
     private String getLoginPublicKey(String baseUrl) {
         try {
-            ResponseEntity<PlatformResponse> responseEntity = restTemplate.getForEntity(
-                    baseUrl + "/noLogin/getLoginInfo", PlatformResponse.class);
+            ResponseEntity<PlatformResponse> responseEntity = recordCall(() ->
+                    restTemplate.getForEntity(
+                            baseUrl + "/noLogin/getLoginInfo", PlatformResponse.class));
             PlatformResponse resp = responseEntity.getBody();
             if (resp == null || resp.getData() == null) {
                 return allowPlaintext("平台未返回登录加密配置");

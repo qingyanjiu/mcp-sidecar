@@ -59,6 +59,17 @@ security:
     # 也可用环境变量 SECURITY_ALLOWED_ORIGINS。留空时只允许与 sidecar 同主机的页面。
     allowed-origins: ${SECURITY_ALLOWED_ORIGINS:http://localhost:5173}
 
+# 逐跳探活：把真实平台调用耗时上报给 agent 大屏（运营后台 /admin/api/platform-probe）。
+# 平台跳优先用这里的真实样本；agent 侧的 TOPOLOGY_PLATFORM_URL 只是无流量时的合成兜底。
+topology:
+    enabled: ${TOPOLOGY_ENABLED:true}
+    # agent（ai-agentic-app）HTTP 根地址；留空则从 llm.wsPath.chat 推导
+    agent-base-url: ${TOPOLOGY_AGENT_BASE_URL:}
+    # 与 agent 的 ADMIN_API_TOKEN 一致；留空 = agent 未启用服务令牌
+    admin-token: ${ADMIN_API_TOKEN:}
+    # 采样上报间隔（毫秒）
+    report-interval-ms: ${TOPOLOGY_REPORT_INTERVAL_MS:10000}
+
 logging:
     file:
         name: logs/${spring.application.name}/info.log
