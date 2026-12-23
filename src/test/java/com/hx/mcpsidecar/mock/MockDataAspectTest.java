@@ -161,6 +161,56 @@ class MockDataAspectTest {
             assertEquals(MOCK_RESULT, result);
             verify(pjp, never()).proceed();
         }
+
+        @Test
+        @DisplayName("动态mock优先于静态mock数据")
+        void dynamicMockWinsOverStatic() throws Throwable {
+            properties.setEnabled(true);
+            ProceedingJoinPoint pjp = joinPoint(DynamicMockTarget.class, "getValue");
+            when(pjp.getArgs()).thenReturn(new Object[0]);
+
+            Object result = aspect.around(pjp, mockDataOf(DynamicMockTarget.class, "getValue"));
+
+            assertEquals("动态mock", result);
+            verify(pjp, never()).proceed();
+            verify(loader, never()).get(any(), anyString());
+        }
+
+        @Test
+        @DisplayName("动态mock返回null时回退到静态mock数据")
+        void dynamicMockFallsBackToStatic() throws Throwable {
+            properties.setEnabled(true);
+            ProceedingJoinPoint pjp = joinPoint(DynamicMockTarget.class, "getFallback");
+            when(pjp.getArgs()).thenReturn(new Object[0]);
+            when(loader.get(DynamicMockTarget.class, "getFallback")).thenReturn(MOCK_RESULT);
+
+            Object result = aspect.around(pjp, mockDataOf(DynamicMockTarget.class, "getFallback"));
+
+            assertEquals(MOCK_RESULT, result);
+            verify(pjp, never()).proceed();
+        }
+    }
+
+    static class DynamicMockTarget implements DynamicMockData {
+
+        @MockData
+        @org.springaicommunity.mcp.annotation.McpTool(
+                name = "test:getValue", description = "测试动态mock")
+        public String getValue() {
+            return REAL_RESULT;
+        }
+
+        @MockData
+        @org.springaicommunity.mcp.annotation.McpTool(
+                name = "test:getFallback", description = "测试动态mock回退")
+        public String getFallback() {
+            return REAL_RESULT;
+        }
+
+        @Override
+        public String dynamicMockData(String key, Object[] args) {
+            return "getValue".equals(key) ? "动态mock" : null;
+        }
     }
 
     private static ProceedingJoinPoint joinPoint(Class<?> targetClass, String methodName) throws Throwable {

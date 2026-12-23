@@ -1,5 +1,7 @@
 package com.hx.mcpsidecar.service.mcp.scene;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.hx.mcpsidecar.scene.PersonTrackMock;
 import com.hx.mcpsidecar.scene.SceneActions;
 import com.hx.mcpsidecar.scene.SceneDispatcher;
@@ -377,7 +379,8 @@ public class SceneMcp {
     // ==================================================================
 
     @McpTool(name = "get_scene_state", description = """
-        查询场景页面当前的状态快照：是否就绪、当前在哪一层、哪栋楼、可选楼层列表。
+        查询场景页面当前状态：页面是否就绪、当前在第几层、在哪栋楼。
+        返回内容已经是给用户看的中文句子，直接转述即可，不要输出 JSON 或字段名。
         判断"用户现在看的是第几层"只能靠这个工具，不要靠你上一轮说过什么 ——
         用户可能在页面里自己点了菜单切了楼层。
         无参数，不推送动作，只是读缓存。
@@ -392,7 +395,55 @@ public class SceneMcp {
         if (snapshot == null) {
             return "场景页面已连接，但还没有上报过状态快照（可能正在加载）。";
         }
-        return snapshot;
+        return formatSceneState(snapshot);
+    }
+
+    /**
+     * 把前端上报的状态快照 JSON 转成给用户看的中文句子。
+     *
+     * <p>快照里的 {@code sessionId}/{@code type} 是内部字段，不对用户展示；
+     * 楼层语义与前端一致：-1=B1、11/99=整栋楼。</p>
+     */
+    static String formatSceneState(String snapshot) {
+        JSONObject state;
+        try {
+            state = JSON.parseObject(snapshot);
+        } catch (Exception e) {
+            log.warn("场景状态快照不是合法 JSON: {}", snapshot, e);
+            state = null;
+        }
+        if (state == null) {
+            return "场景页面已上报状态，但快照格式无法解析。";
+        }
+
+        StringBuilder sb = new StringBuilder();
+        Boolean ready = state.getBoolean("ready");
+        if (Boolean.TRUE.equals(ready)) {
+            sb.append("场景页面已就绪");
+        } else if (Boolean.FALSE.equals(ready)) {
+            sb.append("场景页面尚未就绪");
+        } else {
+            sb.append("场景页面状态已上报");
+        }
+
+        Integer floor = state.getInteger("floor");
+        if (floor == null) {
+            sb.append("，当前楼层未上报");
+        } else if (floor == -1) {
+            sb.append("，当前位于 B1");
+        } else if (floor == 11 || floor == SceneActions.FLOOR_WHOLE_BUILDING) {
+            sb.append("，当前显示整栋楼");
+        } else if (floor > 0) {
+            sb.append("，当前位于 ").append(floor).append(" 楼");
+        } else {
+            sb.append("，当前楼层为 ").append(floor);
+        }
+
+        String build = state.getString("build");
+        if (build != null && !build.isBlank()) {
+            sb.append("，楼栋：").append(build.trim());
+        }
+        return sb.append('。').toString();
     }
 
     // ==================================================================

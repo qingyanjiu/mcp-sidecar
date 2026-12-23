@@ -1,6 +1,7 @@
 package com.hx.mcpsidecar.service.mcp.platform;
 
 import com.alibaba.fastjson2.JSON;
+import com.hx.mcpsidecar.mock.DynamicMockData;
 import com.hx.mcpsidecar.mock.MockData;
 import com.hx.mcpsidecar.service.IApiCallService;
 import org.springaicommunity.mcp.annotation.McpTool;
@@ -12,18 +13,21 @@ import org.springframework.stereotype.Service;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 食堂管理mcp工具集 - 来自platform平台
  */
 @Service
-public class PlatformDiningHallMcp {
+public class PlatformDiningHallMcp implements DynamicMockData {
 
     private static final String TOOL_NAME_PREFIX = "canteen:";
     private static final String TOOL_DESC_PREFIX = "食堂管理服务:";
@@ -39,6 +43,15 @@ public class PlatformDiningHallMcp {
     public static final String DISH_POPULARITY_URL = "/canteen/getDishPopularity";
     // 查询就餐人数统计接口URL
     public static final String DINING_COUNT_URL = "/canteen/diningCount";
+
+    // 就餐人数 mock 数据：每餐不超过 600 人
+    private static final int MOCK_BREAKFAST_COUNT = 386;
+    private static final int MOCK_LUNCH_COUNT = 568;
+    private static final int MOCK_DINNER_COUNT = 492;
+    private static final String MOCK_PENDING = "待统计";
+    private static final LocalTime MOCK_BREAKFAST_READY = LocalTime.of(6, 0);
+    private static final LocalTime MOCK_LUNCH_READY = LocalTime.of(13, 0);
+    private static final LocalTime MOCK_DINNER_READY = LocalTime.of(18, 0);
 
     // 周菜谱缓存：key = 本周一日期（yyyy-MM-dd），value = 整形后的整周菜谱数据
     // 周菜谱一周内基本不变，重复查询直接返回缓存、不再打平台（平台每次返回整周数据，很慢又很大）
@@ -99,7 +112,7 @@ public class PlatformDiningHallMcp {
         return JSON.toJSONString(shaped);
     }
 
-    // @MockData
+    @MockData
     @McpTool(
             name = TOOL_NAME_PREFIX + "getDishPopularity",
             description = TOOL_DESC_PREFIX + """
@@ -125,14 +138,18 @@ public class PlatformDiningHallMcp {
         return JSON.toJSONString(shaped);
     }
 
-    // @MockData
+    @MockData
     @McpTool(
             name = TOOL_NAME_PREFIX + "getDiningCount",
             description = TOOL_DESC_PREFIX + """
             查询就餐人数统计,返回结构如下:
-            - category: 分类(时间段,如早餐/午餐/晚餐 或具体时间点)数组
-            - values: 与 category 对应的就餐人数数组
-            支持按时间范围和餐次(早餐/午餐/晚餐)查询,请根据用户问题(如"今天就餐人数"/"用餐高峰是什么时候")回答。
+            - category: 分类数组
+            - values: 与 category 一一对应的就餐人数数组
+            单日查询时 category 为 早餐/午餐/晚餐;跨多天查询时 category 每项为“日期 星期几”
+            (如“2026-12-21 周一”),values 为当天就餐人数,不传餐次时为当天三餐合计,周末为 0。
+            查询今天的三餐人数时,未到统计时间的餐次返回“待统计”。
+            不会返回今天及未来日期:多天查询的结束日期最多到昨天。
+            回答时必须逐条列出“日期 星期几: 就餐人数”,不要只把数字堆在一起。
             """
     )
     public String getDiningCount(
@@ -144,6 +161,196 @@ public class PlatformDiningHallMcp {
         String url = buildUrlWithTimeAndMealParams(platformApiCallServiceImpl.getBaseUrl() + DINING_COUNT_URL, startTime, endTime, meal);
         Object result = platformApiCallServiceImpl.doGetCall(url);
         return JSON.toJSONString(result);
+    }
+
+    /**
+     * 就餐人数目前没有按周汇总的平台接口，按查询参数生成动态 mock：
+     * - 无时间参数：返回当天早/午/晚三餐人数；
+     * - 单日查询：返回三餐人数（传了 meal 则只返回该餐）；
+     * - 跨多天查询（如"本周"）：category 为日期，values 为每天人数
+     *   （传了 meal 则是该餐人数，否则是当天三餐合计）。
+     *
+     * <p>数值由日期确定性地生成，同一天重复查询结果稳定，且单餐人数均不超过 600。</p>
+     */
+    @Override
+    public String dynamicMockData(String key, Object[] args) {
+        if (!"getDiningCount".equals(key)) {
+            return null;
+        }
+        String startTime = argAt(args, 0);
+        String endTime = argAt(args, 1);
+        String meal = argAt(args, 2);
+        return buildDiningCountMock(startTime, endTime, meal);
+    }
+
+    static String buildDiningCountMock(String startTime, String endTime, String meal) {
+        return buildDiningCountMock(startTime, endTime, meal, LocalDate.now(), LocalTime.now());
+    }
+
+    static String buildDiningCountMock(String startTime, String endTime, String meal, LocalDate today) {
+        return buildDiningCountMock(startTime, endTime, meal, today, LocalTime.now());
+    }
+
+    static String buildDiningCountMock(String startTime, String endTime, String meal,
+                                       LocalDate today, LocalTime now) {
+        LocalDate start = parseDate(startTime);
+        LocalDate end = parseDate(endTime);
+        if (start == null) {
+            start = end;
+        }
+        if (end == null) {
+            end = start;
+        }
+        String normalizedMeal = normalizeMeal(meal);
+        if (start == null) {
+            return buildDiningCountJson(today, normalizedMeal, today, now);
+        }
+        if (start.isAfter(end)) {
+            LocalDate temp = start;
+            start = end;
+            end = temp;
+        }
+        // 多天查询不返回今天及未来：结束日期最多到昨天
+        if (!start.equals(end) && !end.isBefore(today)) {
+            end = today.minusDays(1);
+        }
+        if (start.isAfter(end)) {
+            return toDiningCountJson(new ArrayList<>(), new ArrayList<>());
+        }
+        if (start.equals(end) && start.isAfter(today)) {
+            return toDiningCountJson(new ArrayList<>(), new ArrayList<>());
+        }
+        long days = ChronoUnit.DAYS.between(start, end) + 1;
+        if (days > 31) {
+            end = start.plusDays(30);
+        }
+
+        List<String> categories = new ArrayList<>();
+        List<Object> values = new ArrayList<>();
+        if (start.equals(end)) {
+            return buildDiningCountJson(start, normalizedMeal, today, now);
+        }
+        for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+            categories.add(day + " " + weekdayLabel(day));
+            values.add(normalizedMeal != null
+                    ? mockMealCount(day, normalizedMeal)
+                    : mockDailyTotal(day));
+        }
+        return toDiningCountJson(categories, values);
+    }
+
+    private static final String[] MEALS = {"早餐", "午餐", "晚餐"};
+    private static final String[] WEEKDAYS = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
+
+    private static String weekdayLabel(LocalDate day) {
+        return WEEKDAYS[day.getDayOfWeek().getValue() - 1];
+    }
+
+    private static String buildDiningCountJson(LocalDate day, String meal,
+                                               LocalDate today, LocalTime now) {
+        List<String> categories = new ArrayList<>();
+        List<Object> values = new ArrayList<>();
+        boolean weekend = day.getDayOfWeek().getValue() >= 6;
+        if (meal != null) {
+            categories.add(meal);
+            values.add(mockSingleMealValue(day, meal, today, now, weekend));
+        } else {
+            for (String item : MEALS) {
+                categories.add(item);
+                values.add(mockSingleMealValue(day, item, today, now, weekend));
+            }
+        }
+        return toDiningCountJson(categories, values);
+    }
+
+    private static Object mockSingleMealValue(LocalDate day, String meal,
+                                              LocalDate today, LocalTime now, boolean weekend) {
+        if (weekend) {
+            return 0;
+        }
+        if (day.equals(today)) {
+            return switch (meal) {
+                case "早餐" -> now.isBefore(MOCK_BREAKFAST_READY) ? MOCK_PENDING : MOCK_BREAKFAST_COUNT;
+                case "午餐" -> now.isBefore(MOCK_LUNCH_READY) ? MOCK_PENDING : MOCK_LUNCH_COUNT;
+                default -> now.isBefore(MOCK_DINNER_READY) ? MOCK_PENDING : MOCK_DINNER_COUNT;
+            };
+        }
+        return mockMealCount(day, meal);
+    }
+
+    private static String toDiningCountJson(List<String> categories, List<Object> values) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("category", categories);
+        result.put("values", values);
+        return JSON.toJSONString(result);
+    }
+
+    /**
+     * 按日期生成稳定的三餐人数：周末食堂不开放，三餐均为 0；
+     * 工作日每餐在合理区间内浮动且不超过 600，避免所有日期出现同尾数的机械感。
+     */
+    private static int[] mockMealCounts(LocalDate day) {
+        if (day.getDayOfWeek().getValue() >= 6) {
+            return new int[]{0, 0, 0};
+        }
+        Random random = new Random(day.toEpochDay() * 1000003L + 17);
+        int breakfast = 360 + random.nextInt(71);
+        int lunch = 500 + random.nextInt(91);
+        int dinner = 420 + random.nextInt(101);
+        return new int[]{breakfast, lunch, dinner};
+    }
+
+    private static int mockMealCount(LocalDate day, String meal) {
+        int[] counts = mockMealCounts(day);
+        return switch (meal) {
+            case "早餐" -> counts[0];
+            case "午餐" -> counts[1];
+            default -> counts[2];
+        };
+    }
+
+    private static int mockDailyTotal(LocalDate day) {
+        int[] counts = mockMealCounts(day);
+        return counts[0] + counts[1] + counts[2];
+    }
+
+    private static String normalizeMeal(String meal) {
+        if (meal == null || meal.isBlank()) {
+            return null;
+        }
+        String value = meal.trim();
+        if (value.contains("早")) {
+            return "早餐";
+        }
+        if (value.contains("午") || value.contains("中")) {
+            return "午餐";
+        }
+        if (value.contains("晚")) {
+            return "晚餐";
+        }
+        return null;
+    }
+
+    private static LocalDate parseDate(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String text = value.trim();
+        if (text.length() > 10) {
+            text = text.substring(0, 10);
+        }
+        try {
+            return LocalDate.parse(text);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String argAt(Object[] args, int index) {
+        if (args == null || index >= args.length || args[index] == null) {
+            return null;
+        }
+        return args[index].toString();
     }
 
     /**

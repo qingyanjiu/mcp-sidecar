@@ -311,41 +311,41 @@
       "rank": 1,
       "name": "宫保鸡丁",
       "price": 12.0,
-      "soldCount": 1862,
-      "likes": 486,
-      "positiveReview": 1797
+      "soldCount": 198,
+      "likes": 156,
+      "positiveReview": 192
     },
     {
       "rank": 2,
       "name": "红烧鸡腿",
       "price": 13.0,
-      "soldCount": 1735,
-      "likes": 452,
-      "positiveReview": 1662
+      "soldCount": 186,
+      "likes": 142,
+      "positiveReview": 180
     },
     {
       "rank": 3,
       "name": "西红柿炒鸡蛋",
       "price": 8.0,
-      "soldCount": 1608,
-      "likes": 431,
-      "positiveReview": 1529
+      "soldCount": 174,
+      "likes": 131,
+      "positiveReview": 168
     },
     {
       "rank": 4,
       "name": "糖醋里脊",
       "price": 14.0,
-      "soldCount": 1486,
-      "likes": 398,
-      "positiveReview": 1401
+      "soldCount": 160,
+      "likes": 118,
+      "positiveReview": 152
     },
     {
       "rank": 5,
       "name": "鱼香肉丝",
       "price": 12.0,
-      "soldCount": 1352,
-      "likes": 364,
-      "positiveReview": 1265
+      "soldCount": 148,
+      "likes": 105,
+      "positiveReview": 141
     }
   ],
   "getDiningCount": {
@@ -356,8 +356,8 @@
     ],
     "values": [
       386,
-      912,
-      604
+      568,
+      492
     ]
   }
 }
