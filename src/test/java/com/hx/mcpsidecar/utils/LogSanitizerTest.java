@@ -34,6 +34,13 @@ class LogSanitizerTest {
     }
 
     @Test
+    @DisplayName("日志里的手机号、身份证同样走值规则掩码")
+    void masksPhoneAndIdCardInLogText() {
+        assertEquals("用户 138****5678 的证件 110***********002X",
+                LogSanitizer.mask("用户 13812345678 的证件 11010519491231002X"));
+    }
+
+    @Test
     @DisplayName("null 与普通文本不报错")
     void handlesNullAndPlainText() {
         assertNull(LogSanitizer.mask(null));

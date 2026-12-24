@@ -1,15 +1,18 @@
 package com.hx.mcpsidecar.utils;
 
+import com.hx.mcpsidecar.sanitize.SensitiveDataSanitizer;
+
 import java.net.URI;
 import java.util.regex.Pattern;
 
 /**
- * 日志脱敏工具：避免 token、密码、API Key 等凭证被写进日志。
+ * 日志脱敏工具：避免 token、密码、API Key 等凭证以及证件号/手机号/银行卡被写进日志。
  *
- * <p>覆盖两类常见形态：
+ * <p>覆盖三类常见形态：
  * <ul>
  *   <li>URL query：{@code ?token=xxx&userId=1}、{@code &api_key=xxx}</li>
  *   <li>Authorization 头：{@code Bearer xxx}</li>
+ *   <li>值规则（证件号/手机号/银行卡）：复用 {@link SensitiveDataSanitizer#maskText(String)}，与 MCP 出口同一套规则</li>
  * </ul>
  */
 public final class LogSanitizer {
@@ -39,6 +42,7 @@ public final class LogSanitizer {
             return text;
         }
         String masked = SENSITIVE_QUERY.matcher(text).replaceAll("$1***");
-        return BEARER_TOKEN.matcher(masked).replaceAll("$1***");
+        String noSecret = BEARER_TOKEN.matcher(masked).replaceAll("$1***");
+        return SensitiveDataSanitizer.maskText(noSecret);
     }
 }

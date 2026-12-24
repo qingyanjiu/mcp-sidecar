@@ -11,6 +11,7 @@ import org.springframework.util.concurrent.ListenableFuture;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 
+import java.io.IOException;
 import java.net.URI;
 
 @Slf4j
@@ -37,19 +38,15 @@ public class ProxyWebSocketHandler implements WebSocketHandler {
         if (token == null || token.isBlank()) {
             log.warn("ws握手未携带token(Authorization头和query参数均为空)，系统拦截此对话请求, uri={}",
                     LogSanitizer.maskUri(client.getUri()));
-            client.sendMessage(new TextMessage(
-                "{\"error\":\"UNAUTHORIZED\",\"message\":\"未检测到token或者userId信息!\"}"
-            ));
-            client.close(CloseStatus.NOT_ACCEPTABLE);
+            sendAndClose(client, "{\"error\":\"UNAUTHORIZED\",\"message\":\"未检测到token或者userId信息!\"}",
+                    CloseStatus.NOT_ACCEPTABLE);
             return;
         }
         if (userId == null || userId.isBlank()) {
             log.warn("ws握手未携带userId(query参数为空)，系统拦截此对话请求, uri={}",
                     LogSanitizer.maskUri(client.getUri()));
-            client.sendMessage(new TextMessage(
-                "{\"error\":\"UNAUTHORIZED\",\"message\":\"未检测到token或者userId信息!\"}"
-            ));
-            client.close(CloseStatus.NOT_ACCEPTABLE);
+            sendAndClose(client, "{\"error\":\"UNAUTHORIZED\",\"message\":\"未检测到token或者userId信息!\"}",
+                    CloseStatus.NOT_ACCEPTABLE);
             return;
         }
 
@@ -58,23 +55,29 @@ public class ProxyWebSocketHandler implements WebSocketHandler {
             token = token.substring(7);
         }
         // 1.验证用户登录
-        boolean validSession = authService.validateToken(token, userId);
+        boolean validSession;
+        try {
+            validSession = authService.validateToken(token, userId);
+        } catch (Exception e) {
+            // 认证依赖（Platform /llmChat/auth）不可用时拒绝连接：fail-closed，不回细节，
+            // 也不占限流许可（限流 tryToChat 在下面才调）。
+            log.warn("ws token 校验异常，拒绝连接: userId={}, uri={}, error={}",
+                    userId, LogSanitizer.maskUri(client.getUri()), e.getClass().getSimpleName());
+            sendAndClose(client, "{\"error\":\"UNAUTHORIZED\",\"message\":\"认证服务暂不可用，请稍后再试!\"}",
+                    CloseStatus.SERVER_ERROR);
+            return;
+        }
         if (!validSession) {
             log.info("不可用的token，系统拦截此对话请求, userId={}", userId);
-            client.sendMessage(new TextMessage(
-                "{\"error\":\"UNAUTHORIZED\",\"message\":\"用户未登录!\"}"
-            ));
-            client.close(CloseStatus.NOT_ACCEPTABLE);
+            sendAndClose(client, "{\"error\":\"UNAUTHORIZED\",\"message\":\"用户未登录!\"}",
+                    CloseStatus.NOT_ACCEPTABLE);
             return;
         }
         // 2.并发限制
-        boolean limitCheck = llmChatLimiter.tryToChat(userId);
-        if (!limitCheck) {
+        if (!llmChatLimiter.tryToChat(userId)) {
             log.info("当前使用人数多，系统拦截此对话请求, userId={}", userId);
-            client.sendMessage(new TextMessage(
-                "{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"当前用户数太多，请稍后再试!\"}"
-            ));
-            client.close(CloseStatus.POLICY_VIOLATION);
+            sendAndClose(client, "{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"当前用户数太多，请稍后再试!\"}",
+                    CloseStatus.POLICY_VIOLATION);
             return;
         }
 
@@ -139,6 +142,12 @@ public class ProxyWebSocketHandler implements WebSocketHandler {
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
 
+    }
+
+    /** 先回一条错误 JSON 再关连接，避免每个拒绝分支重复 sendMessage + close。 */
+    private void sendAndClose(WebSocketSession client, String payload, CloseStatus status) throws IOException {
+        client.sendMessage(new TextMessage(payload));
+        client.close(status);
     }
 
 }
