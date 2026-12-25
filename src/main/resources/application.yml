@@ -96,7 +96,11 @@ mcp:
         platform:
 #            mcp服务 platform平台 地址
             baseUrl: ${PLATFORM_BASE_URL:}
-#            平台登录凭据：真实值放 .env，不写进配置文件
+#            平台鉴权模式（只从 sidecar 的 .env / Spring 配置读取，不能在页面配置，也不进数据库动态配置）：
+#            service=sidecar 用服务账号登录换 token（默认，使用下面 login-*）；
+#            frontend=每个 MCP 请求带 X-User-Token，调平台时透传用户 token，下面 login-* 无效
+            auth-mode: ${PLATFORM_AUTH_MODE:service}
+#            平台登录凭据：仅 service 模式使用；真实值放 .env，不写进配置文件
             login-username: ${PLATFORM_LOGIN_USERNAME:}
             login-password: ${PLATFORM_LOGIN_PASSWORD:}
             login-type: ${PLATFORM_LOGIN_TYPE:1}

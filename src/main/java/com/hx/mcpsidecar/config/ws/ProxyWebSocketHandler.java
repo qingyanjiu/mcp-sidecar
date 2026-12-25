@@ -6,6 +6,7 @@ import com.hx.mcpsidecar.utils.LogSanitizer;
 import com.hx.mcpsidecar.utils.UrlUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.concurrent.ListenableFuture;
 import org.springframework.web.socket.*;
@@ -26,6 +27,14 @@ public class ProxyWebSocketHandler implements WebSocketHandler {
 
     @Autowired
     private LLMChatLimiter llmChatLimiter;
+
+    /** 平台鉴权模式：frontend 时把用户 token 透传给 agentic-app；默认 service 不透传。 */
+    @Value("${mcp.servers.platform.auth-mode:service}")
+    private String authMode;
+
+    private boolean isFrontendMode() {
+        return "frontend".equalsIgnoreCase(authMode == null ? "" : authMode.trim());
+    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession client) throws Exception {
@@ -95,11 +104,13 @@ public class ProxyWebSocketHandler implements WebSocketHandler {
                 UrlUtils.encodePathSegment(userId),
                 UrlUtils.encodePathSegment(String.valueOf(sessionId)));
         URI uri = URI.create(wsUrl);
-
+        // frontend 模式把用户 token 通过握手头透传给 agentic-app，后续 MCP 请求靠它调平台；
+        // 不写日志、不放 URL。
+        WebSocketHttpHeaders backendHeaders = backendHeaders(token);
         // 连接到后端 Python WS
         StandardWebSocketClient wsClient = new StandardWebSocketClient();
         ListenableFuture<WebSocketSession> future =
-            wsClient.doHandshake(new BackendHandler(client, uri), null, uri);
+            wsClient.doHandshake(new BackendHandler(client, uri), backendHeaders, uri);
         WebSocketSession backendSession = future.get();
 
         // 将后端会话放到属性里，便于转发
@@ -148,6 +159,15 @@ public class ProxyWebSocketHandler implements WebSocketHandler {
     private void sendAndClose(WebSocketSession client, String payload, CloseStatus status) throws IOException {
         client.sendMessage(new TextMessage(payload));
         client.close(status);
+    }
+
+    /** 转发给 agentic-app 的握手头：frontend 模式带 X-User-Token，service 模式为空。 */
+    WebSocketHttpHeaders backendHeaders(String token) {
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        if (isFrontendMode()) {
+            headers.add("X-User-Token", token);
+        }
+        return headers;
     }
 
 }

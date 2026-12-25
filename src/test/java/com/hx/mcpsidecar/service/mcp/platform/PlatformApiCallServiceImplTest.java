@@ -2,7 +2,9 @@ package com.hx.mcpsidecar.service.mcp.platform;
 
 import com.hx.mcpsidecar.model.McpServerProperties;
 import com.hx.mcpsidecar.model.PlatformResponse;
+import com.hx.mcpsidecar.utils.UserTokenContext;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -42,6 +44,11 @@ class PlatformApiCallServiceImplTest {
     private PlatformApiCallServiceImpl service;
     private RestTemplate restTemplate;
 
+
+    @AfterEach
+    void clearUserToken() {
+        UserTokenContext.clear();
+    }
     @BeforeEach
     void setUp() {
         service = new PlatformApiCallServiceImpl();
@@ -66,6 +73,7 @@ class PlatformApiCallServiceImplTest {
         ReflectionTestUtils.setField(service, "captchaId", "test-captcha-id");
         ReflectionTestUtils.setField(service, "captchaCode", "test-captcha-code");
         ReflectionTestUtils.setField(service, "allowPlaintextLogin", true);
+        ReflectionTestUtils.setField(service, "authMode", "service");
     }
 
     /** 模拟平台登录成功：getLoginInfo 按明文登录，/login 返回新 token。 */
@@ -203,5 +211,62 @@ class PlatformApiCallServiceImplTest {
         assertTrue(ex.getMessage().contains("拒绝明文"));
         verify(restTemplate, times(0))
                 .postForEntity(anyString(), any(HttpEntity.class), eq(PlatformResponse.class));
+    }
+    @Test
+    @DisplayName("frontend 模式透传 X-User-Token 调平台，不触发服务账号登录")
+    void frontendMode_usesUserTokenHeader() {
+        ReflectionTestUtils.setField(service, "authMode", "frontend");
+        UserTokenContext.set("user-token-abc");
+        when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(ResponseEntity.ok(Map.of("status", "1", "data", Map.of("centerArea", 1))));
+
+        Object result = service.doGetCall(BASE + "/overview/basicInfo");
+
+        assertEquals(Map.of("centerArea", 1), result);
+        ArgumentCaptor<HttpEntity> captor = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(restTemplate).exchange(anyString(), eq(HttpMethod.GET), captor.capture(), eq(Map.class));
+        assertEquals("Bearer user-token-abc", captor.getValue().getHeaders().getFirst("Authorization"));
+        verify(restTemplate, times(0)).getForEntity(anyString(), eq(PlatformResponse.class));
+    }
+
+    @Test
+    @DisplayName("frontend 模式缺用户令牌时明确报错，不回落服务账号")
+    void frontendMode_missingTokenFails() {
+        ReflectionTestUtils.setField(service, "authMode", "frontend");
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.doGetCall(BASE + "/overview/basicInfo"));
+
+        assertEquals("未收到用户登录令牌（X-User-Token），请重新登录后再试", ex.getMessage());
+        verify(restTemplate, times(0))
+                .exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(Map.class));
+    }
+
+    @Test
+    @DisplayName("frontend 模式平台返回 401 时提示重新登录且不重试")
+    void frontendMode_401_asksRelogin() {
+        ReflectionTestUtils.setField(service, "authMode", "frontend");
+        UserTokenContext.set("expired-token");
+        when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(Map.class)))
+                .thenThrow(HttpClientErrorException.create(
+                        HttpStatus.UNAUTHORIZED, "Unauthorized", HttpHeaders.EMPTY,
+                        new byte[0], StandardCharsets.UTF_8));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.doGetCall(BASE + "/overview/basicInfo"));
+
+        assertEquals("用户登录已过期，请重新登录", ex.getMessage());
+        verify(restTemplate, times(1))
+                .exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(Map.class));
+    }
+
+    @Test
+    @DisplayName("frontend 模式不走服务账号登录")
+    void frontendMode_loginRejected() {
+        ReflectionTestUtils.setField(service, "authMode", "frontend");
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.login());
+
+        assertTrue(ex.getMessage().contains("不使用服务账号登录"));
     }
 }

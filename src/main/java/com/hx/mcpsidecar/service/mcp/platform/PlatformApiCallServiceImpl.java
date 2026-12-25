@@ -5,12 +5,15 @@ import com.hx.mcpsidecar.model.McpServerProperties;
 import com.hx.mcpsidecar.model.PlatformResponse;
 import com.hx.mcpsidecar.service.AbstractApiCallService;
 import com.hx.mcpsidecar.service.IApiCallService;
+import com.hx.mcpsidecar.utils.UserTokenContext;
 import com.hx.mcpsidecar.utils.LogSanitizer;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -64,7 +67,22 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
     @Value("${mcp.servers.platform.allow-plaintext-login:false}")
     private boolean allowPlaintextLogin;
 
+    /** 平台鉴权模式：service=服务账号登录（默认）；frontend=透传请求头 X-User-Token 的用户令牌。 */
+    @Value("${mcp.servers.platform.auth-mode:service}")
+    private String authMode;
+
     private ObjectMapper objectMapper = new ObjectMapper();
+
+    @PostConstruct
+    void logAuthMode() {
+        log.info("平台鉴权模式: {}", isFrontendMode()
+                ? "frontend（透传 X-User-Token；PLATFORM_LOGIN_USERNAME/PASSWORD 不生效）"
+                : "service（服务账号登录）");
+    }
+
+    private boolean isFrontendMode() {
+        return "frontend".equalsIgnoreCase(authMode == null ? "" : authMode.trim());
+    }
 
     @Override
     public String getBaseUrl() {
@@ -79,6 +97,9 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
 
     @Override
     public void login() {
+        if (isFrontendMode()) {
+            throw new IllegalStateException("平台鉴权模式为 frontend，不使用服务账号登录");
+        }
         String baseUrl = getBaseUrl();
         Assert.hasText(baseUrl, "未配置平台地址 mcp.servers.platform.baseUrl / PLATFORM_BASE_URL");
         Assert.hasText(loginUsername, "未配置平台登录账号 mcp.servers.platform.login-username");
@@ -183,15 +204,17 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
 
     @Override
     public Object doGetCall(String url) {
-        log.info("MCP调用后端接口 GET [{}]", url);
-        ResponseEntity<Map> response = executeWithAuthRetry("GET", url, null);
+        log.info("MCP调用后端接口 GET [{}]（{}）", LogSanitizer.mask(url), authLogHint());
+        ResponseEntity<Map> response = isFrontendMode()
+                ? executeWithUserToken("GET", url, null)
+                : executeWithAuthRetry("GET", url, null);
         PlatformResponse platformResp = objectMapper.convertValue(response.getBody(), PlatformResponse.class);
         if (platformResp == null || !"1".equals(platformResp.getStatus())) {
-            log.warn("MCP调用后端接口 GET [{}] 返回业务失败: status={}, msg={}", url,
+            log.warn("MCP调用后端接口 GET [{}] 返回业务失败: status={}, msg={}", LogSanitizer.mask(url),
                     platformResp == null ? null : platformResp.getStatus(),
                     platformResp == null ? null : platformResp.getMsg());
         } else {
-            log.info("MCP调用后端接口 GET [{}] 成功", url);
+            log.info("MCP调用后端接口 GET [{}] 成功", LogSanitizer.mask(url));
         }
         return platformResp == null ? null : platformResp.getData();
     }
@@ -213,10 +236,12 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
 
     @Override
     public Object doPostCall(String url, Map<String, Object> data) {
-        // 业务参数可能含设备、人员、场景等敏感信息，只记录字段名和数量，不落值。
-        log.info("MCP调用后端接口 POST [{}], 参数键: {}, 参数个数: {}",
-                url, data == null ? "[]" : data.keySet(), data == null ? 0 : data.size());
-        ResponseEntity<Map> response = executeWithAuthRetry("POST", url, data);
+        // 请求参数按 JSON 打印（手机号/证件号/银行卡与 token 等走 LogSanitizer 打码，不打印明文凭据）
+        log.info("MCP调用后端接口 POST [{}]（{}）, 参数: {}",
+                LogSanitizer.mask(url), authLogHint(), formatParams(data));
+        ResponseEntity<Map> response = isFrontendMode()
+                ? executeWithUserToken("POST", url, data)
+                : executeWithAuthRetry("POST", url, data);
         PlatformResponse platformResp = objectMapper.convertValue(response.getBody(), PlatformResponse.class);
         if (platformResp == null) {
             log.warn("MCP调用后端接口 POST [{}] 返回内容不是平台响应结构", url);
@@ -272,6 +297,40 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
         return retried;
     }
 
+    /**
+     * frontend 模式：用当前 MCP 请求透传的用户令牌调平台，不回落服务账号；
+     * 平台返回未登录/401/403 时直接提示重新登录，不重试（重试也还是同一个过期令牌）。
+     */
+    private ResponseEntity<Map> executeWithUserToken(String method, String url, Map<String, Object> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Authorization", "Bearer " + UserTokenContext.require());
+        HttpEntity<?> request = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
+        try {
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    url, "POST".equals(method) ? HttpMethod.POST : HttpMethod.GET, request, Map.class);
+            if (isAuthLost(response.getBody())) {
+                log.warn("MCP调用后端接口 {} [{}] 用户登录已失效(status={})",
+                        method, url, statusOf(response.getBody()));
+                throw userSessionExpired();
+            }
+            return response;
+        } catch (RestClientResponseException e) {
+            if (isAuthFailure(e.getStatusCode().value())) {
+                log.warn("MCP调用后端接口 {} [{}] 返回 HTTP {}，用户登录已失效",
+                        method, url, e.getStatusCode().value());
+                throw userSessionExpired();
+            }
+            throw httpError(method, url, e);
+        } catch (ResourceAccessException e) {
+            throw accessError(method, url, e);
+        }
+    }
+
+    private static IllegalStateException userSessionExpired() {
+        return new IllegalStateException("用户登录已过期，请重新登录");
+    }
+
     private ResponseEntity<Map> send(String method, String url, Map<String, Object> body) {
         return "POST".equals(method) ? super.post(url, body) : super.get(url);
     }
@@ -289,6 +348,28 @@ public class PlatformApiCallServiceImpl extends AbstractApiCallService implement
     private boolean isAuthLost(Map body) {
         String status = statusOf(body);
         return "302".equals(status) || "401".equals(status);
+    }
+
+    /** 当前鉴权模式提示：frontend 下明确说明本次请求是否透传了 X-User-Token（不打印令牌值）。 */
+    private String authLogHint() {
+        if (!isFrontendMode()) {
+            return "service/服务账号";
+        }
+        return UserTokenContext.get() == null
+                ? "frontend/未透传X-User-Token"
+                : "frontend/已透传X-User-Token";
+    }
+
+    /** 请求参数 JSON 文本，脱敏后用于日志；序列化失败退回 Map.toString。 */
+    private String formatParams(Map<String, Object> data) {
+        if (data == null) {
+            return "{}";
+        }
+        try {
+            return LogSanitizer.mask(objectMapper.writeValueAsString(data));
+        } catch (Exception e) {
+            return LogSanitizer.mask(String.valueOf(data));
+        }
     }
 
     private String statusOf(Map body) {

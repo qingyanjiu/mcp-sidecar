@@ -40,6 +40,8 @@ mcp:
     servers:
         platform:
             baseUrl: ${PLATFORM_BASE_URL:}
+#            仅 sidecar .env；frontend 模式下 PLATFORM_LOGIN_* 无效；不在配置页配置
+            auth-mode: ${PLATFORM_AUTH_MODE:service}
         ragflow:
             baseUrl: ${MCP_RAGFLOW_BASE_URL:} # RAGFlow API 地址
             apiKey: ${MCP_RAGFLOW_API_KEY:} # 网页"头像→API"创建
